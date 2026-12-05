@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Capitals: a map quiz</title>
+  <meta name="theme-color" content="#d6e4ec">
+  <meta name="description" content="A map quiz: you're shown a country, you type its capital. Play the whole world or one continent at a time.">
+  <script>
+    // Apply the saved (or system) theme before first paint to avoid a flash.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('capitals.theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23e08a2c'/%3E%3Cpath d='M3 16h26M16 3c-5 4-5 22 0 26M16 3c5 4 5 22 0 26' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="map" role="img" aria-label="Map with country borders"></canvas>
+
+  <div id="markers" aria-hidden="true">
+    <div id="pulse" class="pulse"></div>
+    <div id="capMarker" class="cap-marker"><span class="cap-dot"></span><span class="cap-name"></span></div>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" />
+        <path d="M3 16h26M16 3c-5.5 4-5.5 22 0 26M16 3c5.5 4 5.5 22 0 26M5.5 9h21M5.5 23h21" />
+      </svg>
+      <span class="brand-name">Capitals</span>
+      <span id="modeTag" class="mode-tag" hidden></span>
+    </div>
+
+    <div class="hud" id="hud" hidden>
+      <div class="progress" title="Progress">
+        <div class="progress-text"><span id="progNum">0</span><span class="sep">/</span><span id="progTotal">0</span></div>
+        <div class="bar"><div id="bar"></div></div>
+      </div>
+      <div class="stat good" title="Correct"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg><span id="scoreCorrect">0</span></div>
+      <div class="stat bad" title="Missed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span id="scoreMissed">0</span></div>
+      <button class="stat skip" id="skippedBtn" type="button" title="Skipped countries: click to go back to one" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 10.5a5.5 5.5 0 0 1 10-3.2M13 3.5v4h-4"/></svg><span id="scoreSkipped">0</span></button>
+      <div class="stat time" title="Time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span id="timer">0:00</span></div>
+    </div>
+
+    <div class="actions">
+      <button id="menuBtn" class="btn ghost small" type="button" hidden>Menu</button>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch to dark mode" title="Toggle dark / light mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="skippedPop" class="skipped-pop" hidden role="dialog" aria-label="Skipped countries">
+    <div class="sp-head">
+      <strong>Skipped countries</strong>
+      <button id="skippedClose" class="icon-btn small" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="sp-hint">Pick one to go back and guess it. You can also click a skipped country (shown in purple) on the map.</p>
+    <ul id="skippedList" class="sp-list"></ul>
+    <p id="skippedEmpty" class="sp-empty">Nothing skipped. Use <b>Skip</b> to set a country aside and come back to it later.</p>
+    <button id="revealAllBtn" class="btn ghost small" type="button">Reveal all skipped</button>
+  </div>
+
+  <div class="map-controls" id="mapControls">
+    <button id="zoomIn" class="icon-btn" type="button" aria-label="Zoom in" title="Zoom in">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="zoomOut" class="icon-btn" type="button" aria-label="Zoom out" title="Zoom out">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="recenter" class="icon-btn" type="button" aria-label="Recenter map" title="Recenter">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg>
+    </button>
+  </div>
+
+  <section id="panel" class="panel" hidden aria-label="Question">
+    <div class="panel-top">
+      <div class="prompt-label" id="promptLabel">What is the capital of</div>
+      <div class="panel-switches">
+        <label class="switch compact" title="Show or hide the country's name">
+          <input type="checkbox" id="optNamesGame">
+          <span class="track" aria-hidden="true"></span>
+          <span class="switch-label">Show name</span>
+        </label>
+        <label class="switch compact" title="Countries whose answer you reveal come back later in the round">
+          <input type="checkbox" id="optRepeatGame">
+          <span class="track" aria-hidden="true"></span>
+          <span class="switch-label">Repeat revealed</span>
+        </label>
+      </div>
+    </div>
+    <h2 id="countryName" class="country-name">&nbsp;</h2>
+    <form id="guessForm" class="guess-row" autocomplete="off" novalidate>
+      <input id="guess" type="text" placeholder="Type the capital…" autocomplete="off" autocorrect="off"
+             autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Capital city">
+      <button type="submit" id="submitBtn" class="btn primary">Guess</button>
+      <button type="button" id="skipBtn" class="btn ghost" title="Set this country aside and come back to it later">Skip</button>
+      <button type="button" id="revealBtn" class="btn ghost" title="Show the answer. It counts as missed">Reveal</button>
+    </form>
+    <div class="panel-foot">
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div id="menu" class="overlay">
+    <div class="sheet menu-sheet">
+      <p class="eyebrow">Map quiz</p>
+      <h1>Name the capital.</h1>
+      <p class="lede">Each round highlights a country on the map. Type its capital and press Enter. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted. Skip a country to come back to it later.</p>
+      <label class="switch setting">
+        <input type="checkbox" id="optNamesMenu">
+        <span class="track" aria-hidden="true"></span>
+        <span class="switch-text"><b>Show country names</b><small>Turn off to identify each country from the map alone.</small></span>
+      </label>
+      <label class="switch setting">
+        <input type="checkbox" id="optRepeatMenu">
+        <span class="track" aria-hidden="true"></span>
+        <span class="switch-text"><b>Revealed countries come back</b><small>A country whose answer you reveal is asked again later in the round, until you get it right. It still counts as missed.</small></span>
+      </label>
+      <div class="modes" id="modes"></div>
+      <p class="fine" id="fineText"></p>
+    </div>
+  </div>
+
+  <div id="results" class="overlay results-overlay" hidden>
+    <div class="sheet results-sheet" role="dialog" aria-labelledby="resultsTitle">
+      <p class="eyebrow" id="resultsMode"></p>
+      <h1 id="resultsTitle">Finished</h1>
+      <div class="score-big"><span id="resScore">0</span><span class="of">/ <span id="resTotal">0</span></span></div>
+      <div class="res-stats">
+        <div><span class="k">Accuracy</span><span class="v" id="resPct">0%</span></div>
+        <div><span class="k">Time</span><span class="v" id="resTime">0:00</span></div>
+        <div><span class="k">Best</span><span class="v" id="resBest">–</span></div>
+      </div>
+      <p id="resLearned" class="res-learned" hidden></p>
+      <div id="newBest" class="badge" hidden>New best!</div>
+      <div id="missedWrap" class="missed-wrap">
+        <h3>Missed <span id="missedCount"></span></h3>
+        <ul id="missedList" class="missed-list"></ul>
+      </div>
+      <div class="res-actions">
+        <button id="retryMissedBtn" class="btn primary" type="button">Retry missed</button>
+        <button id="againBtn" class="btn" type="button">Play again</button>
+        <button id="modesBtn" class="btn ghost" type="button">Change mode</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/d3.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+  <script src="data/world.js"></script>
+  <script src="data/world-lo.js"></script>
+  <script src="data/capitals.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

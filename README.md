@@ -1,0 +1,34 @@
+# Capitals: a map quiz
+
+You're shown a country highlighted on a map and you type its capital.
+
+- **Modes:** The World (196 countries), Africa, Asia, Europe, North America, South America, Oceania. The map stays on the whole mode area (e.g. all of Europe) and highlights each country; very small countries get a pulsing marker.
+- **Map:** a plain map with country borders (Natural Earth 1:50m), drawn on a canvas. Drag to pan, scroll or pinch to zoom.
+- **Guess until you get it:** a wrong guess keeps you on the same country so you can try again. A correct guess moves straight on, and the capital flashes on the map.
+- **Reveal** is the only way to miss a country: it shows the answer and counts as missed, and you have to type the capital out before moving on. Normally a revealed country is closed for good.
+- **Revealed countries come back** (setting, off by default): a revealed country is asked again a few countries later until you get it right. It still counts as missed; the results list it as "got it later".
+- **Skip** sets a country aside (shown in purple). Go back to it from the skipped list in the top bar or by clicking it on the map; any you leave come back at the end of the round.
+- **Show country names** (on the start screen and in the question panel) can be turned off so you identify countries from the map alone. Best scores are kept separately for rounds played with names hidden.
+- **Answers:** accents and punctuation are optional, `St.` = `Saint`, and small typos are accepted. Alternate and former capitals are also accepted (e.g. Bujumbura, La Paz, Kiev).
+- At the end you can retry only the ones you missed.
+- **Dark and light mode** follow your system setting by default; the toggle remembers your choice. Best scores are saved in `localStorage`.
+
+## Run
+
+No build step and no network needed. Open `index.html` in a browser, or serve the folder:
+
+```sh
+python3 -m http.server 8000   # then visit http://localhost:8000
+```
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `index.html`, `styles.css`, `app.js` | The app |
+| `data/capitals.js` | Countries, capitals, accepted alternates, continent, capital coordinates (Israel is not included) |
+| `data/world.js` | Country borders: world-atlas `countries-50m` (Natural Earth, public domain) |
+| `data/world-lo.js` | Simplified copy of the borders for zoomed-out views |
+| `vendor/` | d3 v7.9.0 and topojson-client v3.1.0 |
+
+Continent grouping: Russia and Cyprus count as Europe; Turkey, Georgia, Armenia and Azerbaijan count as Asia; Central America and the Caribbean count as North America.
