@@ -449,7 +449,7 @@
   const optRepeat = [$('optRepeatMenu'), $('optRepeatGame')];
   const optType = [...document.querySelectorAll('input[name="gameType"]')];
   const LEDE = {
-    one: "Each round highlights a country on the map. Type its capital and press Enter. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted. Skip a country to come back to it later.",
+    one: "Each round highlights a country on the map. Type its capital: it's accepted as soon as it's right. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted (press Enter for those). Skip a country to come back to it later.",
     all: "Pick a region and type every capital you can think of, in any order. Each one you name fills in its country on the map. Accents are optional and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
   };
   function setGameType(v) {
@@ -720,6 +720,16 @@
   }
 
   const answerHtml = (e) => `${escapeHtml(e.c)}: <strong>${escapeHtml(e.display)}</strong>`;
+
+  // One at a time: accept as soon as the typed text is exactly the answer (also when typing out a
+  // revealed answer). Wait if a longer answer starts with it ("Kuwait" → "Kuwait City"); typos need Enter.
+  function autoAcceptOne() {
+    const e = game.target;
+    const g = normalize(el.guess.value);
+    if (!e || !g || !e.answers.includes(g)) return;
+    if (e.answers.some((a) => a.length > g.length && a.startsWith(g))) return;
+    submit();
+  }
 
   function submit() {
     if (!playing()) return;
@@ -1008,7 +1018,8 @@
   el.form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
   el.guess.addEventListener('input', () => {
     if (el.guess.className === 'bad' || el.guess.className === 'good') el.guess.className = game.copying ? 'copy' : '';
-    if (game.type === 'all' && playing()) autoAcceptAll();
+    if (!playing()) return;
+    if (game.type === 'all') autoAcceptAll(); else autoAcceptOne();
   });
   el.giveUpBtn.addEventListener('click', giveUp);
   el.skipBtn.addEventListener('click', () => { skip(); el.guess.focus(); });

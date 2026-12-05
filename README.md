@@ -11,7 +11,7 @@ The rest of this list describes *One at a time*:
 
 - **Modes:** The World (196 countries), Africa, Asia, Europe, North America, South America, Oceania. The map stays on the whole mode area (e.g. all of Europe) and highlights each country; very small countries get a pulsing marker.
 - **Map:** a plain map with country borders (Natural Earth 1:50m), drawn on a canvas. Drag to pan, scroll or pinch to zoom.
-- **Guess until you get it:** a wrong guess keeps you on the same country so you can try again. A correct guess moves straight on, and the capital flashes on the map.
+- **Guess until you get it:** a correct answer is accepted as soon as you've typed it, with no need to press Enter (Enter is only needed for small typos, or when one accepted answer is the start of another, like `Kuwait` / `Kuwait City`). A correct guess moves straight on, and the capital flashes on the map. A wrong guess (on Enter) keeps you on the same country so you can try again.
 - **Reveal** is the only way to miss a country: it shows the answer and counts as missed, and you have to type the capital out before moving on. Normally a revealed country is closed for good.
 - **Revealed countries come back** (setting, off by default): a revealed country is asked again a few countries later until you get it right. It still counts as missed; the results list it as "got it later".
 - **Skip** sets a country aside (shown in purple). Go back to it from the skipped list in the top bar or by clicking it on the map; any you leave come back at the end of the round.
