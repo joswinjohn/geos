@@ -104,6 +104,8 @@
     scoreSkipped: $('scoreSkipped'), skippedBtn: $('skippedBtn'), skippedPop: $('skippedPop'), skippedList: $('skippedList'),
     menu: $('menu'), modes: $('modes'), results: $('results'),
     pulse: $('pulse'), capMarker: $('capMarker'), mapControls: $('mapControls'),
+    giveUpBtn: $('giveUpBtn'), missedStat: $('missedStat'), promptLabel: $('promptLabel'),
+    panelSwitches: document.querySelector('.panel-switches'), lede: $('lede'), oneSettings: $('oneSettings'),
   };
 
   // ───────────────────────── Theme ─────────────────────────
@@ -414,6 +416,7 @@
   // Guess until you get it right (a correct guess moves straight on). Only Reveal counts as a miss.
   const game = {
     mode: null,          // MODES entry
+    type: 'one',         // 'one': one highlighted country at a time | 'all': name every capital, any order
     pool: [],            // entries that belong to the mode (for map styling)
     retry: false,        // this round is "retry missed"
     total: 0,
@@ -440,13 +443,30 @@
   const resolved = () => game.correct + game.learned + game.finalMissed;
 
   // ── Settings ──
-  const settings = Object.assign({ showNames: true, repeatMissed: false }, store.get('capitals.settings', {}));
+  const settings = Object.assign({ showNames: true, repeatMissed: false, gameType: 'one' }, store.get('capitals.settings', {}));
+  if (settings.gameType !== 'one' && settings.gameType !== 'all') settings.gameType = 'one';
   const optNames = [$('optNamesMenu'), $('optNamesGame')];
   const optRepeat = [$('optRepeatMenu'), $('optRepeatGame')];
+  const optType = [...document.querySelectorAll('input[name="gameType"]')];
+  const LEDE = {
+    one: "Each round highlights a country on the map. Type its capital and press Enter. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted. Skip a country to come back to it later.",
+    all: "Pick a region and type every capital you can think of, in any order. Each one you name fills in its country on the map. Accents are optional and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
+  };
+  function setGameType(v) {
+    settings.gameType = v;
+    saveSettings();
+    el.lede.textContent = LEDE[v];
+    el.oneSettings.hidden = v === 'all';
+    if (!el.menu.hidden) renderModeCards();
+  }
   function saveSettings() {
     store.set('capitals.settings', settings);
     optNames.forEach((o) => { o.checked = settings.showNames; });
     optRepeat.forEach((o) => { o.checked = settings.repeatMissed; });
+    optType.forEach((o) => {
+      o.checked = o.value === settings.gameType;
+      o.closest('.game-type').classList.toggle('selected', o.checked);
+    });
   }
   function setShowNames(v) {
     settings.showNames = v;
@@ -463,8 +483,9 @@
   saveSettings();
   optNames.forEach((o) => o.addEventListener('change', () => { setShowNames(o.checked); if (playing()) el.guess.focus(); }));
   optRepeat.forEach((o) => o.addEventListener('change', () => { setRepeatMissed(o.checked); if (playing()) el.guess.focus(); }));
+  optType.forEach((o) => o.addEventListener('change', () => { if (o.checked) setGameType(o.value); }));
 
-  const bestKey = (modeKey, hidden) => modeKey + (hidden ? ':hidden' : '');
+  const bestKey = (modeKey, hidden, type) => modeKey + (type === 'all' ? ':all' : hidden ? ':hidden' : '');
   function bestFor(key) { return store.get('capitals.best', {})[key] || null; }
   function saveBest(key, rec) {
     const all = store.get('capitals.best', {});
@@ -495,10 +516,11 @@
     flyTo(viewForMode(MODES[0]));
   }
 
-  function startGame(mode, subset) {
+  function startGame(mode, subset, type = settings.gameType) {
     closeSkipped();
     clearFlash();
     game.mode = mode;
+    game.type = type;
     game.pool = entriesFor(mode);
     game.retry = !!subset;
     game.pending = shuffle((subset || game.pool).slice());
@@ -509,7 +531,7 @@
     game.finalMissed = 0;
     game.status.clear();
     game.everMissed.clear();
-    game.namesHiddenAll = !settings.showNames;
+    game.namesHiddenAll = type === 'one' && !settings.showNames;
     game.elapsed = 0;
     el.menu.hidden = true;
     el.results.hidden = true;
@@ -517,13 +539,120 @@
     el.hud.hidden = false;
     el.menuBtn.hidden = false;
     el.modeTag.hidden = false;
-    el.modeTag.textContent = mode.name + (game.retry ? ' · retry' : '');
+    el.modeTag.textContent = mode.name + (game.retry ? ' · retry' : type === 'all' ? ' · name them all' : '');
     el.progTotal.textContent = game.total;
+    configurePanel(type);
     layout();
     flyTo(viewForMode(mode));
     startClock();
     setFeedback('');
-    ask(game.pending.shift());
+    setNote('');
+    if (type === 'all') startNameAll(); else ask(game.pending.shift());
+  }
+
+  // Switch the question panel and HUD between the two game types.
+  function configurePanel(type) {
+    const all = type === 'all';
+    el.panelSwitches.hidden = all;
+    el.skipBtn.hidden = all;
+    el.revealBtn.hidden = all;
+    el.giveUpBtn.hidden = !all;
+    el.missedStat.hidden = all;
+    el.skippedBtn.hidden = all;
+    el.promptLabel.textContent = all ? 'Name every capital in' : 'What is the capital of';
+    el.countryName.classList.remove('hidden-name');
+  }
+
+  // ── Name them all: type any capital in the region, in any order ──
+  // game.pending holds the countries not named yet; there is no current target.
+  function startNameAll() {
+    game.target = null;
+    game.phase = 'asking';
+    setCopying(false);
+    el.countryName.textContent = game.mode.cont ? game.mode.name : 'the world';
+    el.guess.placeholder = 'Type any capital…';
+    updateHud();
+    renderSkippedList();
+    el.guess.focus({ preventScroll: true });
+    requestRender();
+  }
+
+  const unnamedMatching = (g) => game.pending.filter((e) => e.answers.includes(g));
+  // A longer answer still to come starts with what's typed (e.g. "Kuwait" → "Kuwait City"): wait for Enter.
+  const couldContinue = (g) => game.pending.some((e) => e.answers.some((a) => a.length > g.length && a.startsWith(g)));
+
+  // Accept as soon as the typed text is exactly an unnamed capital.
+  function autoAcceptAll() {
+    const g = normalize(el.guess.value);
+    if (!g || couldContinue(g)) return;
+    const hits = unnamedMatching(g);
+    if (hits.length) acceptNamed(hits, true);
+  }
+
+  function submitAll(typed) {
+    const g = normalize(typed);
+    if (!g) { shake(); return; }
+    const hits = unnamedMatching(g);
+    if (hits.length) { acceptNamed(hits, true); return; }
+    const named = game.pool.find((e) => game.status.get(e) === 'correct' && e.answers.includes(g));
+    if (named) {
+      setFeedback(`Already named: ${answerHtml(named)}.`, 'info');
+      el.guess.select();
+      return;
+    }
+    const owner = capitalOwner.get(g);
+    if (owner && !game.pool.includes(owner)) {
+      setFeedback(`<strong>✗ ${escapeHtml(owner.display)}</strong> is the capital of ${escapeHtml(owner.c)}, which isn't in ${escapeHtml(game.mode.name)}.`, 'bad');
+      el.guess.className = 'bad';
+      shake();
+      el.guess.select();
+      return;
+    }
+    // Small typos: the closest unnamed capital within tolerance.
+    let best = null, bestD = Infinity;
+    if (!owner) {
+      for (const e of game.pending) {
+        for (const a of e.answers) {
+          const tol = a.length >= 10 ? 2 : a.length >= 5 ? 1 : 0;
+          if (!tol) continue;
+          const d = levenshtein(g, a);
+          if (d <= tol && d < bestD) { best = e; bestD = d; }
+        }
+      }
+    }
+    if (best) { acceptNamed([best], false); return; }
+    setFeedback(`<strong>✗ ${escapeHtml(typed)}</strong> isn't a capital in ${escapeHtml(game.mode.cont ? game.mode.name : 'the list')}.`, 'bad');
+    el.guess.className = 'bad';
+    shake();
+    el.guess.select();
+  }
+
+  function acceptNamed(list, exact) {
+    for (const e of list) {
+      game.status.set(e, 'correct');
+      game.correct++;
+    }
+    game.pending = game.pending.filter((e) => !list.includes(e));
+    const spelled = exact ? '' : ` (spelled ${escapeHtml(list[0].cap)})`;
+    const left = game.pending.length;
+    setFeedback(`<strong>✓</strong> ${list.map(answerHtml).join(', ')}${spelled}`, 'good');
+    setNote(left ? `${left} to go.` : '');
+    el.guess.value = '';
+    el.guess.className = 'good';
+    flashCapital(list[0], true);
+    updateHud();
+    requestRender();
+    if (!left) finish();
+  }
+
+  function giveUp() {
+    if (!playing() || game.type !== 'all') return;
+    const n = game.pending.length;
+    if (n && !window.confirm(`Give up and see the ${n} ${n === 1 ? 'capital' : 'capitals'} you didn't name?`)) { el.guess.focus(); return; }
+    for (const e of game.pending) closeAsMissed(e);
+    game.pending = [];
+    clearFlash();
+    finish();
   }
 
   // Next country: the queue first (missed countries are slotted back into it), then the skipped ones.
@@ -596,6 +725,7 @@
     if (!playing()) return;
     const e = game.target;
     const typed = el.guess.value.trim();
+    if (game.type === 'all') { submitAll(typed); return; }
     if (game.copying) { submitCopy(e, typed); return; }
     const res = check(e, typed);
     if (res.empty) { shake(); return; }
@@ -618,7 +748,7 @@
   }
 
   function skip() {
-    if (!playing() || game.copying) return;
+    if (!playing() || game.copying || game.type === 'all') return;
     const e = game.target;
     if (!game.pending.length && !game.skipped.length) {
       setFeedback('This is the last country left. Guess it or reveal the answer.', 'info');
@@ -643,7 +773,7 @@
   // Revealing is the only way to miss a country. With "Revealed countries come back" on, it is
   // asked again later (still counted as missed); otherwise it is closed for good.
   function revealAnswer() {
-    if (!playing() || game.copying) return;
+    if (!playing() || game.copying || game.type === 'all') return;
     const e = game.target;
     const comesBack = settings.repeatMissed;
     if (comesBack) {
@@ -729,7 +859,8 @@
     const total = game.total;
     const ms = game.elapsed;
     const hidden = game.namesHiddenAll;
-    $('resultsMode').textContent = game.mode.name + (game.retry ? ' · retry missed' : '') + (hidden ? ' · names hidden' : '');
+    const all = game.type === 'all';
+    $('resultsMode').textContent = game.mode.name + (all ? ' · name them all' : '') + (game.retry ? ' · retry missed' : '') + (hidden ? ' · names hidden' : '');
     const pct = total ? game.correct / total : 0;
     $('resultsTitle').textContent = pct === 1 ? 'Perfect round.' : pct >= 0.8 ? 'Excellent.' : pct >= 0.5 ? 'Nicely done.' : 'Keep practising.';
     $('resScore').textContent = game.correct;
@@ -739,8 +870,8 @@
     $('resLearned').hidden = !game.learned;
     $('resLearned').textContent = `Plus ${game.learned} you got right when ${game.learned === 1 ? 'it' : 'they'} came back.`;
     let isBest = false;
-    if (!game.retry) isBest = saveBest(bestKey(game.mode.key, hidden), { correct: game.correct, total, ms });
-    const best = bestFor(bestKey(game.mode.key, hidden));
+    if (!game.retry) isBest = saveBest(bestKey(game.mode.key, hidden, game.type), { correct: game.correct, total, ms });
+    const best = bestFor(bestKey(game.mode.key, hidden, game.type));
     $('resBest').textContent = best ? `${best.correct}/${best.total}` : '–';
     $('newBest').hidden = !isBest;
 
@@ -749,7 +880,7 @@
     list.innerHTML = '';
     $('missedCount').textContent = missed.length ? `(${missed.length})` : '';
     if (!missed.length) {
-      list.innerHTML = '<li class="perfect">No misses. Every capital correct.</li>';
+      list.innerHTML = `<li class="perfect">No misses. ${all ? 'You named every capital.' : 'Every capital correct.'}</li>`;
     } else {
       for (const e of missed.sort((a, b) => a.c.localeCompare(b.c))) {
         const li = document.createElement('li');
@@ -760,7 +891,7 @@
     }
     const retryBtn = $('retryMissedBtn');
     retryBtn.hidden = !missed.length;
-    retryBtn.textContent = `Retry missed (${missed.length})`;
+    retryBtn.textContent = all ? `Practise missed one by one (${missed.length})` : `Retry missed (${missed.length})`;
     el.results.hidden = false;
     layout();
     flyTo(viewForMode(game.mode));
@@ -875,7 +1006,11 @@
   }
 
   el.form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-  el.guess.addEventListener('input', () => { if (el.guess.className === 'bad') el.guess.className = game.copying ? 'copy' : ''; });
+  el.guess.addEventListener('input', () => {
+    if (el.guess.className === 'bad' || el.guess.className === 'good') el.guess.className = game.copying ? 'copy' : '';
+    if (game.type === 'all' && playing()) autoAcceptAll();
+  });
+  el.giveUpBtn.addEventListener('click', giveUp);
   el.skipBtn.addEventListener('click', () => { skip(); el.guess.focus(); });
   el.revealBtn.addEventListener('click', () => { revealAnswer(); el.guess.focus(); });
   el.skippedBtn.addEventListener('click', () => (el.skippedPop.hidden ? openSkipped() : closeSkipped()));
@@ -889,7 +1024,8 @@
     if (inProgress && !window.confirm('Leave this round? Your progress will be lost.')) return;
     showMenu();
   });
-  $('retryMissedBtn').addEventListener('click', () => startGame(game.mode, [...game.everMissed]));
+  // After "name them all", practise the missed ones as a one-at-a-time round.
+  $('retryMissedBtn').addEventListener('click', () => startGame(game.mode, [...game.everMissed], 'one'));
   $('againBtn').addEventListener('click', () => startGame(game.mode));
   $('modesBtn').addEventListener('click', showMenu);
   document.addEventListener('keydown', (e) => {
@@ -903,13 +1039,15 @@
     thumbs = [];
     for (const m of MODES) {
       const count = entriesFor(m).length;
-      const best = bestFor(bestKey(m.key, !settings.showNames));
+      const all = settings.gameType === 'all';
+      const best = bestFor(bestKey(m.key, !settings.showNames, settings.gameType));
+      const hiddenNote = !all && !settings.showNames;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mode-card' + (m.cont ? '' : ' featured');
       const bestHtml = best
-        ? `<div class="mc-best">Best <b>${best.correct}/${best.total}</b> · ${fmtTime(best.ms)}${settings.showNames ? '' : ' · names hidden'}</div>`
-        : `<div class="mc-best">${settings.showNames ? 'Not played yet' : 'Not played with names hidden'}</div>`;
+        ? `<div class="mc-best">Best <b>${best.correct}/${best.total}</b> · ${fmtTime(best.ms)}${hiddenNote ? ' · names hidden' : ''}</div>`
+        : `<div class="mc-best">${hiddenNote ? 'Not played with names hidden' : 'Not played yet'}</div>`;
       if (m.cont) {
         btn.innerHTML = `<canvas></canvas><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">${count} countries</span></div>${bestHtml}`;
       } else {
@@ -963,6 +1101,8 @@
     resizeTimer = setTimeout(drawThumbs, 150);
   });
   $('fineText').textContent = `${entries.length} countries, including Vatican City, Palestine, Kosovo and Taiwan. Drag to pan the map, scroll to zoom.`;
+  el.lede.textContent = LEDE[settings.gameType];
+  el.oneSettings.hidden = settings.gameType === 'all';
   layout();
   view = viewForMode(MODES[0]);
   renderModeCards();

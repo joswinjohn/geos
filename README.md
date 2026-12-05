@@ -2,6 +2,13 @@
 
 You're shown a country highlighted on a map and you type its capital.
 
+Two ways to play, chosen on the start screen:
+
+- **One at a time:** each country is highlighted in turn and you type its capital.
+- **Name them all:** pick a region and type every capital you can think of, in any order. An exact answer is accepted as you type, and its country fills in on the map. Press Enter for small typos, or when one capital is the start of another (`Kuwait` / `Kuwait City`). Typing a capital from outside the region tells you whose it is. **Give up** ends the round and lists the ones you missed; you can then practise those one at a time. Best scores are kept separately for this type.
+
+The rest of this list describes *One at a time*:
+
 - **Modes:** The World (196 countries), Africa, Asia, Europe, North America, South America, Oceania. The map stays on the whole mode area (e.g. all of Europe) and highlights each country; very small countries get a pulsing marker.
 - **Map:** a plain map with country borders (Natural Earth 1:50m), drawn on a canvas. Drag to pan, scroll or pinch to zoom.
 - **Guess until you get it:** a wrong guess keeps you on the same country so you can try again. A correct guess moves straight on, and the capital flashes on the map.

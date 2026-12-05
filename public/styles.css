@@ -627,6 +627,26 @@ button.stat {
 
 .panel-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .panel-switches { display: flex; gap: 14px; }
+
+/* Game type picker on the start screen */
+.game-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 14px; }
+.game-type {
+  display: flex;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-solid);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.game-type:hover { border-color: var(--line-strong); }
+.game-type input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.game-type span { display: flex; flex-direction: column; gap: 2px; }
+.game-type b { font-size: 15px; }
+.game-type small { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.game-type.selected { border-color: var(--accent); background: var(--accent-soft); }
+.game-type:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 480px) { .game-types { grid-template-columns: 1fr; } }
 .res-learned { margin: 10px 0 0; font-size: 14px; color: var(--good); font-weight: 600; }
 .missed-list .later { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--good); margin-left: 6px; }
 .country-name.hidden-name { color: var(--muted); font-style: italic; font-weight: 500; }

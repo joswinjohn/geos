@@ -44,7 +44,7 @@
         <div class="bar"><div id="bar"></div></div>
       </div>
       <div class="stat good" title="Correct"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg><span id="scoreCorrect">0</span></div>
-      <div class="stat bad" title="Missed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span id="scoreMissed">0</span></div>
+      <div class="stat bad" id="missedStat" title="Missed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg><span id="scoreMissed">0</span></div>
       <button class="stat skip" id="skippedBtn" type="button" title="Skipped countries: click to go back to one" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 10.5a5.5 5.5 0 0 1 10-3.2M13 3.5v4h-4"/></svg><span id="scoreSkipped">0</span></button>
       <div class="stat time" title="Time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span id="timer">0:00</span></div>
     </div>
@@ -104,6 +104,7 @@
       <button type="submit" id="submitBtn" class="btn primary">Guess</button>
       <button type="button" id="skipBtn" class="btn ghost" title="Set this country aside and come back to it later">Skip</button>
       <button type="button" id="revealBtn" class="btn ghost" title="Show the answer. It counts as missed">Reveal</button>
+      <button type="button" id="giveUpBtn" class="btn ghost" title="End the round and see the capitals you didn't name" hidden>Give up</button>
     </form>
     <div class="panel-foot">
       <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
@@ -114,7 +115,18 @@
     <div class="sheet menu-sheet">
       <p class="eyebrow">Map quiz</p>
       <h1>Name the capital.</h1>
-      <p class="lede">Each round highlights a country on the map. Type its capital and press Enter. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted. Skip a country to come back to it later.</p>
+      <div class="game-types" role="radiogroup" aria-label="Game type">
+        <label class="game-type">
+          <input type="radio" name="gameType" value="one">
+          <span><b>One at a time</b><small>Each country is highlighted in turn. Type its capital.</small></span>
+        </label>
+        <label class="game-type">
+          <input type="radio" name="gameType" value="all">
+          <span><b>Name them all</b><small>Type every capital in the region you can think of, in any order.</small></span>
+        </label>
+      </div>
+      <p class="lede" id="lede">Each round highlights a country on the map. Type its capital and press Enter. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted. Skip a country to come back to it later.</p>
+      <div id="oneSettings">
       <label class="switch setting">
         <input type="checkbox" id="optNamesMenu">
         <span class="track" aria-hidden="true"></span>
@@ -125,6 +137,7 @@
         <span class="track" aria-hidden="true"></span>
         <span class="switch-text"><b>Revealed countries come back</b><small>A country whose answer you reveal is asked again later in the round, until you get it right. It still counts as missed.</small></span>
       </label>
+      </div>
       <div class="modes" id="modes"></div>
       <p class="fine" id="fineText"></p>
     </div>
