@@ -628,6 +628,32 @@ button.stat {
 .panel-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .panel-switches { display: flex; gap: 14px; }
 
+/* Link to CapTap, bottom corner of the start screen */
+.promo-link {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 14.5px;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: transform .15s var(--ease), filter .15s;
+}
+.promo-link:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.promo-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .promo-link { position: static; margin: 12px 0 4px; }
+}
+
 /* Game type picker on the start screen */
 .game-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 14px; }
 .game-type {
