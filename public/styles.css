@@ -314,6 +314,28 @@ button.stat {
 .cap-marker.fade { opacity: 0; transition: opacity .45s; }
 @keyframes pop { from { opacity: 0; transform: translate(-7px, -50%) scale(.8); } }
 
+/* Results screen: country under the pointer */
+.hover-tip {
+  position: absolute;
+  left: 0; top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 11px 7px;
+  border-radius: 8px;
+  background: var(--surface-solid);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.hover-tip[hidden] { display: none; }
+.hover-tip[data-status="good"] { border-left-color: var(--good); }
+.hover-tip[data-status="bad"] { border-left-color: var(--bad); }
+.hover-tip[data-status="later"] { border-left-color: var(--map-target); }
+.ht-country { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ht-cap { font-family: var(--font-display); font-weight: 600; font-size: 17px; }
+
 /* ───────────────────────── Question panel ───────────────────────── */
 .panel {
   position: fixed;

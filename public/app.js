@@ -90,6 +90,7 @@
     for (const a of e.answers) if (!capitalOwner.has(a)) capitalOwner.set(a, e);
   }
   const shapes = features.map((f, i) => ({ f, lo: featuresLo[i] || f, b: d3.geoBounds(f), e: entryByFeature.get(f) || null }));
+  const shapeOf = new Map(shapes.filter((s) => s.e).map((s) => [s.e, s]));
   const entriesFor = (mode) => entries.filter((e) => !mode.cont || e.cont === mode.cont);
 
   // ───────────────────────── Elements ─────────────────────────
@@ -103,7 +104,7 @@
     submitBtn: $('submitBtn'), skipBtn: $('skipBtn'), revealBtn: $('revealBtn'), feedback: $('feedback'),
     scoreSkipped: $('scoreSkipped'), skippedBtn: $('skippedBtn'), skippedPop: $('skippedPop'), skippedList: $('skippedList'),
     menu: $('menu'), modes: $('modes'), results: $('results'),
-    pulse: $('pulse'), capMarker: $('capMarker'), mapControls: $('mapControls'),
+    pulse: $('pulse'), capMarker: $('capMarker'), mapControls: $('mapControls'), hoverTip: $('hoverTip'),
     giveUpBtn: $('giveUpBtn'), missedStat: $('missedStat'), promptLabel: $('promptLabel'),
     panelSwitches: document.querySelector('.panel-switches'), lede: $('lede'), oneSettings: $('oneSettings'),
   };
@@ -118,7 +119,7 @@
       other: v('--map-other'), border: v('--map-border'), target: v('--map-target'),
       targetStroke: v('--map-target-stroke'), correct: v('--map-correct'), missed: v('--map-missed'),
       dot: v('--map-dot'), good: v('--good'), bad: v('--bad'), accent: v('--accent'),
-      skipped: v('--map-skipped'), skip: v('--skip'),
+      skipped: v('--map-skipped'), skip: v('--skip'), text: v('--text'),
     };
   }
   function setTheme(t, persist) {
@@ -223,6 +224,7 @@
 
   // ── Rendering ──
   let renderQueued = false;
+  let hover = null; // country under the pointer on the results screen
   function requestRender() {
     if (renderQueued || flight) return;
     renderQueued = true;
@@ -304,6 +306,15 @@
       ctx.lineWidth = lw + 0.9;
       ctx.stroke();
     }
+    // Country under the pointer on the results screen
+    const hv = game.phase === 'done' && hover ? shapeOf.get(hover) : null;
+    if (hv) {
+      ctx.beginPath();
+      path(hv[geo]);
+      ctx.strokeStyle = pal.text;
+      ctx.lineWidth = lw + 1.2;
+      ctx.stroke();
+    }
 
     // Dots for countries too small to see at this zoom
     const active = game.mode ? game.pool : entries;
@@ -363,6 +374,7 @@
   let press = null; // tracks a press that hasn't moved, to tell a click from a drag
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
+    setHover(null);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     press = pointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     cancelFlight();
@@ -372,7 +384,10 @@
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
     if (!p) {
-      if (e.pointerType === 'mouse') canvas.classList.toggle('clickable', !!skippedAt(e.clientX, e.clientY));
+      if (e.pointerType === 'mouse') {
+        canvas.classList.toggle('clickable', !!skippedAt(e.clientX, e.clientY));
+        updateHover(e.clientX, e.clientY);
+      }
       return;
     }
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press = null;
@@ -390,6 +405,7 @@
     if (e.type === 'pointerup' && press && press.id === e.pointerId) {
       const hit = skippedAt(e.clientX, e.clientY);
       if (hit) jumpTo(hit);
+      else if (game.phase === 'done') { pointers.delete(e.pointerId); updateHover(e.clientX, e.clientY); } // also lets a tap show it on touch screens
     }
     press = null;
     pointers.delete(e.pointerId);
@@ -398,11 +414,13 @@
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') setHover(null); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     cancelFlight();
     const unit = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 1 : 0.0018;
     zoomAround(e.clientX, e.clientY, Math.exp(-e.deltaY * unit));
+    updateHover(e.clientX, e.clientY);
   }, { passive: false });
   canvas.addEventListener('dblclick', (e) => { cancelFlight(); zoomAround(e.clientX, e.clientY, 2); });
 
@@ -497,6 +515,7 @@
   }
 
   function showMenu() {
+    setHover(null);
     stopClock();
     closeSkipped();
     clearFlash();
@@ -517,6 +536,7 @@
   }
 
   function startGame(mode, subset, type = settings.gameType) {
+    setHover(null);
     closeSkipped();
     clearFlash();
     game.mode = mode;
@@ -978,6 +998,53 @@
     if (!ll) return null;
     for (const e of game.skipped) if (e.feature && d3.geoContains(e.feature, ll)) return e;
     return null;
+  }
+
+  // ── Results screen: hover (or tap) a country to see its name and capital ──
+  function countryAt(px, py) {
+    applyProjection();
+    for (const e of game.pool) {
+      const small = Math.sqrt(e.area) * view.k / Math.cos(e.ll[1] * RAD) < 12;
+      if (!small) continue;
+      const p = projection(e.ll);
+      if (p && Math.hypot(p[0] - px, p[1] - py) < 8) return e;
+    }
+    const ll = projection.invert([px, py]);
+    if (!ll) return null;
+    const [lon, lat] = ll;
+    for (const e of game.pool) {
+      const s = shapeOf.get(e);
+      if (!s || lat < s.b[0][1] || lat > s.b[1][1] || !overlaps(s.b, lon, lon)) continue;
+      if (d3.geoContains(s.f, ll)) return e;
+    }
+    return null;
+  }
+  function updateHover(px, py) {
+    if (game.phase !== 'done' || pointers.size) { setHover(null); return; }
+    const e = countryAt(px, py);
+    setHover(e);
+    if (!e) return;
+    const tip = el.hoverTip;
+    const gap = 14;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = px + gap + w > W - 8 ? px - gap - w : px + gap;
+    const y = clamp(py + gap + h > H - 8 ? py - gap - h : py + gap, 8, H - h - 8);
+    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  function setHover(e) {
+    if (e === hover) return;
+    hover = e;
+    const tip = el.hoverTip;
+    if (e) {
+      const st = game.status.get(e);
+      tip.querySelector('.ht-country').textContent = e.c;
+      tip.querySelector('.ht-cap').textContent = e.display;
+      tip.dataset.status = st === 'correct' ? 'good' : st === 'learned' ? 'later' : st === 'missed' || st === 'again' ? 'bad' : '';
+      tip.hidden = false;
+    } else {
+      tip.hidden = true;
+    }
+    requestRender();
   }
 
   // UI helpers
