@@ -7,6 +7,12 @@ Two ways to play, chosen on the start screen:
 - **One at a time:** each country is highlighted in turn and you type its capital.
 - **Name them all:** pick a region and type every capital you can think of, in any order. An exact answer is accepted as you type, and its country fills in on the map. Press Enter for small typos, or when one capital is the start of another (`Kuwait` / `Kuwait City`). Typing a capital from outside the region tells you whose it is. **Give up** ends the round and lists the ones you missed; you can then practise those one at a time. Best scores are kept separately for this type.
 
+**Regions:** both game types can also be played on a smaller region:
+
+- Africa: North (6), West (16), Central (9), East (13), Southern (10)
+- Europe: Western (25), Eastern (21)
+- Asia: East & Southeast (17), South & Central (13), Western Asia (17)
+
 The rest of this list describes *One at a time*:
 
 - **Modes:** The World (196 countries), Africa, Asia, Europe, North America, South America, Oceania. The map stays on the whole mode area (e.g. all of Europe) and highlights each country; very small countries get a pulsing marker.
@@ -39,3 +45,9 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 | `vendor/` | d3 v7.9.0 and topojson-client v3.1.0 |
 
 Continent grouping: Russia and Cyprus count as Europe; Turkey, Georgia, Armenia and Azerbaijan count as Asia; Central America and the Caribbean count as North America.
+
+Region grouping (the `sub` field in `data/capitals.js`):
+
+- **Africa** follows the UN regions, except that Zambia, Zimbabwe, Malawi, Mozambique and Madagascar count as Southern Africa rather than East Africa. Sudan is in North Africa; Angola is in Central Africa; Mauritius, Comoros and Seychelles are in East Africa.
+- **Europe:** Eastern Europe is the former Eastern Bloc, the former Soviet Union and former Yugoslavia, plus Albania and Kosovo. Everything else, including Finland, Greece and Cyprus, is Western Europe.
+- **Asia:** Western Asia is the Middle East and the Caucasus, including Iran and Turkey. South & Central Asia is the Indian subcontinent, Afghanistan and the five Central Asian republics.

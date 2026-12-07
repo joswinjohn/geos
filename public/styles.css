@@ -479,6 +479,14 @@ button.stat {
 .mode-card.featured .mc-name { font-size: 26px; }
 .mode-card.featured .mc-count { font-size: 14px; }
 .mode-card.featured .mc-best { margin-top: 0; }
+/* Sub-region cards: a smaller grid below the continents */
+.modes-head { margin: 20px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.modes.regions { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.mode-card.region canvas { height: 64px; }
+.mode-card.region .mc-body { padding: 8px 10px 9px; flex-direction: column; align-items: flex-start; }
+.mode-card.region .mc-name { font-size: 15px; line-height: 1.2; }
+.mode-card.region .mc-count { font-size: 12px; }
+.mode-card.region .mc-best { padding: 0 10px 9px; margin-top: -4px; font-size: 11.5px; }
 .mode-card.featured .mc-go {
   margin: 4px 12px 0;
   align-self: flex-start;
@@ -544,7 +552,7 @@ button.stat {
   .guess-row { flex-wrap: wrap; }
   #guess { flex: 1 1 100%; }
   .guess-row .btn { flex: 1; }
-  .modes { grid-template-columns: repeat(2, 1fr); }
+  .modes, .modes.regions { grid-template-columns: repeat(2, 1fr); }
   .mode-card.featured { flex-direction: column; }
   .mode-card.featured canvas { width: 100%; height: 120px; }
   .sheet { padding: 20px; }

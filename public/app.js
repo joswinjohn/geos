@@ -67,7 +67,19 @@
     { key: 'north-america', name: 'North America', cont: 'North America', bbox: [[-168, 7], [-52, 72]] },
     { key: 'south-america', name: 'South America', cont: 'South America', bbox: [[-82, -56], [-34, 13]] },
     { key: 'oceania', name: 'Oceania', cont: 'Oceania', bbox: [[112, -48], [192, 16]] },
+    // Sub-regions: `sub` matches the entries' `sub` field.
+    { key: 'north-africa', name: 'North Africa', cont: 'Africa', sub: 'North Africa', bbox: [[-18, 8], [40, 38]] },
+    { key: 'west-africa', name: 'West Africa', cont: 'Africa', sub: 'West Africa', bbox: [[-26, 3], [17, 28]] },
+    { key: 'central-africa', name: 'Central Africa', cont: 'Africa', sub: 'Central Africa', bbox: [[5, -18.5], [32, 23.5]] },
+    { key: 'east-africa', name: 'East Africa', cont: 'Africa', sub: 'East Africa', bbox: [[23, -21], [59, 18.5]] },
+    { key: 'southern-africa', name: 'Southern Africa', cont: 'Africa', sub: 'Southern Africa', bbox: [[11, -35], [51, -8]] },
+    { key: 'western-europe', name: 'Western Europe', cont: 'Europe', sub: 'Western Europe', bbox: [[-25, 34], [35, 71]] },
+    { key: 'eastern-europe', name: 'Eastern Europe', cont: 'Europe', sub: 'Eastern Europe', bbox: [[12, 39], [50, 66]] },
+    { key: 'east-asia', name: 'East & Southeast Asia', cont: 'Asia', sub: 'East & Southeast Asia', bbox: [[73, -11], [146, 54]] },
+    { key: 'south-asia', name: 'South & Central Asia', cont: 'Asia', sub: 'South & Central Asia', bbox: [[46, -1], [93, 56]] },
+    { key: 'west-asia', name: 'Western Asia', cont: 'Asia', sub: 'Western Asia', bbox: [[25, 12], [64, 44]] },
   ];
+  const inMode = (m, e) => (m.sub ? e.sub === m.sub : !m.cont || e.cont === m.cont);
 
   const topo = window.WORLD_TOPO;
   const features = topojson.feature(topo, topo.objects.countries).features;
@@ -91,7 +103,7 @@
   }
   const shapes = features.map((f, i) => ({ f, lo: featuresLo[i] || f, b: d3.geoBounds(f), e: entryByFeature.get(f) || null }));
   const shapeOf = new Map(shapes.filter((s) => s.e).map((s) => [s.e, s]));
-  const entriesFor = (mode) => entries.filter((e) => !mode.cont || e.cont === mode.cont);
+  const entriesFor = (mode) => entries.filter((e) => inMode(mode, e));
 
   // ───────────────────────── Elements ─────────────────────────
   const canvas = $('map');
@@ -103,7 +115,7 @@
     panel: $('panel'), countryName: $('countryName'), form: $('guessForm'), guess: $('guess'),
     submitBtn: $('submitBtn'), skipBtn: $('skipBtn'), revealBtn: $('revealBtn'), feedback: $('feedback'),
     scoreSkipped: $('scoreSkipped'), skippedBtn: $('skippedBtn'), skippedPop: $('skippedPop'), skippedList: $('skippedList'),
-    menu: $('menu'), modes: $('modes'), results: $('results'),
+    menu: $('menu'), modes: $('modes'), regions: $('regions'), results: $('results'),
     pulse: $('pulse'), capMarker: $('capMarker'), mapControls: $('mapControls'), hoverTip: $('hoverTip'),
     giveUpBtn: $('giveUpBtn'), missedStat: $('missedStat'), promptLabel: $('promptLabel'),
     panelSwitches: document.querySelector('.panel-switches'), lede: $('lede'), oneSettings: $('oneSettings'),
@@ -240,7 +252,7 @@
 
   function styleOf(e) {
     if (!e) return 'other';
-    if (game.mode && game.mode.cont && e.cont !== game.mode.cont) return 'out';
+    if (game.mode && !inMode(game.mode, e)) return 'out';
     if (game.target === e && playing()) return 'target';
     const st = game.status.get(e);
     if (st === 'learned') return 'correct';
@@ -1114,6 +1126,7 @@
   let thumbs = [];
   function renderModeCards() {
     el.modes.innerHTML = '';
+    el.regions.innerHTML = '';
     thumbs = [];
     for (const m of MODES) {
       const count = entriesFor(m).length;
@@ -1122,7 +1135,7 @@
       const hiddenNote = !all && !settings.showNames;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mode-card' + (m.cont ? '' : ' featured');
+      btn.className = 'mode-card' + (m.cont ? '' : ' featured') + (m.sub ? ' region' : '');
       const bestHtml = best
         ? `<div class="mc-best">Best <b>${best.correct}/${best.total}</b> · ${fmtTime(best.ms)}${hiddenNote ? ' · names hidden' : ''}</div>`
         : `<div class="mc-best">${hiddenNote ? 'Not played with names hidden' : 'Not played yet'}</div>`;
@@ -1132,7 +1145,7 @@
         btn.innerHTML = `<canvas></canvas><div class="mc-wrap"><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">All ${count} countries</span></div>${bestHtml}<span class="mc-go">Start →</span></div>`;
       }
       btn.addEventListener('click', () => startGame(m));
-      el.modes.appendChild(btn);
+      (m.sub ? el.regions : el.modes).appendChild(btn);
       thumbs.push({ cv: btn.querySelector('canvas'), m });
     }
     requestAnimationFrame(drawThumbs);
@@ -1154,13 +1167,13 @@
       const pth = d3.geoPath(p, c);
       c.fillStyle = pal.ocean;
       c.fillRect(0, 0, w, h);
-      const inMode = (s) => s.e && (!m.cont || s.e.cont === m.cont);
+      const ins = (s) => s.e && inMode(m, s.e);
       c.beginPath();
-      for (const s of shapes) if (!inMode(s)) pth(s.lo);
+      for (const s of shapes) if (!ins(s)) pth(s.lo);
       c.fillStyle = pal.out;
       c.fill();
       c.beginPath();
-      for (const s of shapes) if (inMode(s)) pth(s.lo);
+      for (const s of shapes) if (ins(s)) pth(s.lo);
       c.fillStyle = m.cont ? pal.target : pal.land;
       c.fill();
       c.lineWidth = 0.4;
