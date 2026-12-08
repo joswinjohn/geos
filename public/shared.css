@@ -1,0 +1,210 @@
+/* Shared by every Geos page: theme tokens, base, buttons and the top bar. */
+
+/* ───────────────────────── Theme tokens ───────────────────────── */
+:root {
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Fraunces is loaded from Google Fonts in each page's <head>; the rest are fallbacks */
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --radius: 14px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e4edf2;
+  --surface: rgba(252, 250, 245, 0.94);
+  --surface-solid: #fcfaf5;
+  --surface-2: #f1ede4;
+  --text: #1c2431;
+  --muted: #5f6878;
+  --line: rgba(28, 36, 49, 0.12);
+  --line-strong: rgba(28, 36, 49, 0.22);
+  --accent: #d9771f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(217, 119, 31, 0.14);
+  --good: #23824f;
+  --good-soft: rgba(35, 130, 79, 0.12);
+  --bad: #c0433a;
+  --bad-soft: rgba(192, 67, 58, 0.12);
+  --shadow: 0 10px 30px rgba(31, 45, 61, 0.14), 0 2px 6px rgba(31, 45, 61, 0.08);
+  --backdrop: rgba(228, 237, 242, 0.55);
+
+  /* map */
+  --map-ocean: #d6e4ec;
+  --map-grat: rgba(70, 105, 135, 0.10);
+  --map-land: #fbf8f1;
+  --map-out: #ece7dc;
+  --map-other: #e6e1d6;
+  --map-border: #a39888;
+  --map-target: #f0a04b;
+  --map-target-stroke: #a8560c;
+  --map-correct: #9fd2ac;
+  --map-missed: #eea39b;
+  --map-dot: #8a7f70;
+  --map-skipped: #cdc3ef;
+  --skip: #6f5bd3;
+  --skip-soft: rgba(111, 91, 211, 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c141e;
+  --surface: rgba(18, 27, 39, 0.92);
+  --surface-solid: #121b27;
+  --surface-2: #1a2635;
+  --text: #e6ebf2;
+  --muted: #95a2b3;
+  --line: rgba(230, 235, 242, 0.10);
+  --line-strong: rgba(230, 235, 242, 0.2);
+  --accent: #f5a524;
+  --accent-ink: #1a1204;
+  --accent-soft: rgba(245, 165, 36, 0.16);
+  --good: #4cc38a;
+  --good-soft: rgba(76, 195, 138, 0.14);
+  --bad: #f0705f;
+  --bad-soft: rgba(240, 112, 95, 0.14);
+  --shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --backdrop: rgba(8, 13, 20, 0.55);
+
+  --map-ocean: #0e1823;
+  --map-grat: rgba(140, 175, 210, 0.07);
+  --map-land: #2a3949;
+  --map-out: #1d2936;
+  --map-other: #1a2531;
+  --map-border: #56697e;
+  --map-target: #f5a524;
+  --map-target-stroke: #ffd38a;
+  --map-correct: #2d7a55;
+  --map-missed: #9a3f38;
+  --map-dot: #8395a8;
+  --map-skipped: #4e4589;
+  --skip: #a593ff;
+  --skip-soft: rgba(165, 147, 255, 0.14);
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+/* ───────────────────────── Base ───────────────────────── */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font-ui);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+
+/* ───────────────────────── Buttons ───────────────────────── */
+.btn {
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0 16px;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s, transform .1s, opacity .15s;
+}
+.btn:hover { border-color: var(--text); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .4; cursor: not-allowed; transform: none; border-color: var(--line-strong); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { background: transparent; }
+.btn.small { height: 34px; padding: 0 12px; font-size: 14px; }
+.btn:focus-visible, .icon-btn:focus-visible, .mode-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon-btn {
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.icon-btn:hover { border-color: var(--line-strong); }
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="light"] .icon-moon, [data-theme="dark"] .icon-sun { display: none; }
+
+/* ───────────────────────── Top bar ───────────────────────── */
+.topbar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.topbar > * { pointer-events: auto; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.brand-mark { width: 26px; height: 26px; }
+.brand-mark circle { fill: var(--accent); }
+.brand-mark path { fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; opacity: .9; }
+/* The GEOS wordmark */
+.brand-name { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-right: -.1em; }
+a.brand { color: inherit; text-decoration: none; transition: border-color .15s; }
+a.brand:hover { border-color: var(--accent); }
+a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.actions .btn.small { background: var(--surface); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-color: var(--line); height: 38px; }
+.actions .icon-btn { width: 46px; height: 46px; border-radius: var(--radius); box-shadow: var(--shadow); }
+.actions .btn.small { box-shadow: var(--shadow); height: 46px; border-radius: var(--radius); padding: 0 16px; }
+
+/* ───────────────────────── Sheets ───────────────────────── */
+.sheet {
+  width: min(760px, 100%);
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: rise-sheet .5s var(--ease);
+}
+@keyframes rise-sheet { from { opacity: 0; transform: translateY(14px); } }
+.eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.sheet h1 { margin: 4px 0 8px; font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 5vw, 42px); line-height: 1.05; letter-spacing: -.01em; }
+.lede { margin: 0 0 22px; color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 56ch; }
+.fine { margin: 18px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .sheet { padding: 20px; }
+  .topbar { top: 8px; left: 8px; right: 8px; gap: 6px; flex-wrap: wrap; }
+  .brand { height: 40px; padding: 0 10px 0 8px; }
+  .brand-name { font-size: 18px; }
+  .actions .icon-btn, .actions .btn.small { height: 40px; }
+  .actions .icon-btn { width: 40px; }
+}

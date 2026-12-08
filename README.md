@@ -1,6 +1,10 @@
 # Geos: map quizzes
 
-Geography games played on a map. The first game is capitals: you're shown a country highlighted on a map and you type its capital.
+Geography games played on a map. The home page (`/`) lists the games; so far there is one:
+
+## Capitals (`/capitals/`)
+
+You're shown a country highlighted on a map and you type its capital.
 
 Two ways to play, chosen on the start screen:
 
@@ -28,10 +32,10 @@ The rest of this list describes *One at a time*:
 
 ## Run
 
-No build step and no network needed. Open `index.html` in a browser, or serve the folder:
+No build step and no network needed. Open `public/index.html` in a browser, or serve the folder:
 
 ```sh
-python3 -m http.server 8000   # then visit http://localhost:8000
+cd public && python3 -m http.server 8000   # then visit http://localhost:8000
 ```
 
 ## Deploy
@@ -45,9 +49,14 @@ cf deploy public
 
 ## Files
 
+All under `public/`.
+
 | Path | What |
 | --- | --- |
-| `index.html`, `styles.css`, `app.js` | The app |
+| `index.html`, `home.css`, `home.js` | Home page: the game picker |
+| `shared.css` | Shared by every page: theme colours, buttons, top bar, sheets |
+| `theme.js` | Shared: applies the saved or system theme before first paint |
+| `capitals/` | The Capitals game (`index.html`, `styles.css`, `app.js`) |
 | `data/capitals.js` | Countries, capitals, accepted alternates, continent, capital coordinates (Israel is not included) |
 | `data/world.js` | Country borders: world-atlas `countries-50m` (Natural Earth, public domain) |
 | `data/world-lo.js` | Simplified copy of the borders for zoomed-out views |

@@ -1118,6 +1118,9 @@
   $('retryMissedBtn').addEventListener('click', () => startGame(game.mode, [...game.everMissed], 'one'));
   $('againBtn').addEventListener('click', () => startGame(game.mode));
   $('modesBtn').addEventListener('click', showMenu);
+  $('homeLink').addEventListener('click', (e) => {
+    if (playing() && !window.confirm('Leave this round and go back to all games?')) e.preventDefault();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !el.skippedPop.hidden) { closeSkipped(); if (playing()) el.guess.focus(); }
   });
