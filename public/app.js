@@ -139,7 +139,7 @@
     el.themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = t === 'dark' ? '#0e1823' : '#d6e4ec';
-    if (persist) store.set('capitals.theme', t);
+    if (persist) store.set('geos.theme', t);
     readPalette();
     requestRender();
     drawThumbs();
@@ -148,7 +148,7 @@
     setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-    if (store.get('capitals.theme', null) == null) setTheme(e.matches ? 'dark' : 'light', false);
+    if (store.get('geos.theme', null) == null) setTheme(e.matches ? 'dark' : 'light', false);
   });
 
   // ───────────────────────── Map view ─────────────────────────
@@ -473,7 +473,7 @@
   const resolved = () => game.correct + game.learned + game.finalMissed;
 
   // ── Settings ──
-  const settings = Object.assign({ showNames: true, repeatMissed: false, gameType: 'one' }, store.get('capitals.settings', {}));
+  const settings = Object.assign({ showNames: true, repeatMissed: false, gameType: 'one' }, store.get('geos.settings', {}));
   if (settings.gameType !== 'one' && settings.gameType !== 'all') settings.gameType = 'one';
   const optNames = [$('optNamesMenu'), $('optNamesGame')];
   const optRepeat = [$('optRepeatMenu'), $('optRepeatGame')];
@@ -490,7 +490,7 @@
     if (!el.menu.hidden) renderModeCards();
   }
   function saveSettings() {
-    store.set('capitals.settings', settings);
+    store.set('geos.settings', settings);
     optNames.forEach((o) => { o.checked = settings.showNames; });
     optRepeat.forEach((o) => { o.checked = settings.repeatMissed; });
     optType.forEach((o) => {
@@ -516,13 +516,13 @@
   optType.forEach((o) => o.addEventListener('change', () => { if (o.checked) setGameType(o.value); }));
 
   const bestKey = (modeKey, hidden, type) => modeKey + (type === 'all' ? ':all' : hidden ? ':hidden' : '');
-  function bestFor(key) { return store.get('capitals.best', {})[key] || null; }
+  function bestFor(key) { return store.get('geos.best', {})[key] || null; }
   function saveBest(key, rec) {
-    const all = store.get('capitals.best', {});
+    const all = store.get('geos.best', {});
     const prev = all[key];
     const better = !prev || rec.correct / rec.total > prev.correct / prev.total ||
       (rec.correct / rec.total === prev.correct / prev.total && rec.ms < prev.ms);
-    if (better) { all[key] = rec; store.set('capitals.best', all); }
+    if (better) { all[key] = rec; store.set('geos.best', all); }
     return better;
   }
 

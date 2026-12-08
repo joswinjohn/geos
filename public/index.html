@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Capitals: a map quiz</title>
+  <title>Geos: a map quiz</title>
   <meta name="theme-color" content="#d6e4ec">
-  <meta name="description" content="A map quiz: you're shown a country, you type its capital. Play the whole world or one continent at a time.">
+  <meta name="description" content="Geos, a map quiz: you're shown a country, you type its capital. Play the whole world or one continent at a time.">
   <script>
     // Apply the saved (or system) theme before first paint to avoid a flash.
     (function () {
       var t = null;
-      try { t = localStorage.getItem('capitals.theme'); } catch (e) {}
+      try {
+        // Carry over settings and best scores saved before the rename from Capitals to Geos.
+        ['theme', 'settings', 'best'].forEach(function (k) {
+          var old = localStorage.getItem('capitals.' + k);
+          if (old != null && localStorage.getItem('geos.' + k) == null) localStorage.setItem('geos.' + k, old);
+          localStorage.removeItem('capitals.' + k);
+        });
+        t = JSON.parse(localStorage.getItem('geos.theme'));
+      } catch (e) {}
       if (t !== 'light' && t !== 'dark') {
         t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       }
@@ -35,7 +43,7 @@
         <circle cx="16" cy="16" r="13" />
         <path d="M3 16h26M16 3c-5.5 4-5.5 22 0 26M16 3c5.5 4 5.5 22 0 26M5.5 9h21M5.5 23h21" />
       </svg>
-      <span class="brand-name">Capitals</span>
+      <span class="brand-name">Geos</span>
       <span id="modeTag" class="mode-tag" hidden></span>
     </div>
 

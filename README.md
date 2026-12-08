@@ -1,6 +1,6 @@
-# Capitals: a map quiz
+# Geos: map quizzes
 
-You're shown a country highlighted on a map and you type its capital.
+Geography games played on a map. The first game is capitals: you're shown a country highlighted on a map and you type its capital.
 
 Two ways to play, chosen on the start screen:
 
