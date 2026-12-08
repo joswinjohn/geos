@@ -72,7 +72,7 @@
       ocean: v('--map-ocean'), grat: v('--map-grat'), land: v('--map-land'), out: v('--map-out'),
       border: v('--map-border'), target: v('--map-target'), targetStroke: v('--map-target-stroke'),
       text: v('--text'), surface: v('--surface-solid'), line: v('--line-strong'),
-      display: v('--font-display'), correct: v('--map-correct'),
+      display: v('--font-display'), correct: v('--map-correct'), space: v('--surface-2'),
     };
   }
 
@@ -231,7 +231,39 @@
     c.fillStyle = pal.surface; c.fill();
     tag(c, pick.e.display || pick.e.cap, px + 13, py, w, h, false);
   }
-  const drawThumb = () => previews.forEach(drawPreview);
+  // CapTap: a globe with a capital marked on it.
+  const captapCv = $('captapThumb');
+  const globeCapital = countries[Math.floor(Math.random() * countries.length)];
+  function drawGlobe() {
+    if (!captapCv || !globeCapital) return;
+    const s = sizeCanvas(captapCv);
+    if (!s) return;
+    const { c, w, h } = s;
+    const [lon, lat] = globeCapital.ll;
+    const p = d3.geoOrthographic().precision(0.3).rotate([-lon, -clampTilt(lat)]).fitExtent([[18, 18], [w - 18, h - 18]], { type: 'Sphere' });
+    const pth = d3.geoPath(p, c);
+    c.fillStyle = pal.space; c.fillRect(0, 0, w, h);
+    c.beginPath(); pth({ type: 'Sphere' });
+    c.fillStyle = pal.ocean; c.fill();
+    c.beginPath(); pth(graticule);
+    c.lineWidth = 0.6; c.strokeStyle = pal.grat; c.stroke();
+    c.beginPath(); pth(land);
+    c.fillStyle = pal.land; c.fill();
+    c.beginPath(); pth(borders);
+    c.lineWidth = 0.5; c.strokeStyle = pal.border; c.stroke();
+    c.beginPath(); pth({ type: 'Sphere' });
+    c.lineWidth = 1.2; c.strokeStyle = pal.line; c.stroke();
+    // The capital: a ringed dot, as in Capitals.
+    const [px, py] = p([lon, lat]);
+    c.beginPath(); c.arc(px, py, 7, 0, 2 * Math.PI);
+    c.fillStyle = pal.surface; c.fill();
+    c.beginPath(); c.arc(px, py, 5, 0, 2 * Math.PI);
+    c.lineWidth = 3.5; c.strokeStyle = pal.target; c.stroke();
+    c.beginPath(); c.arc(px, py, 2.6, 0, 2 * Math.PI);
+    c.fillStyle = pal.surface; c.fill();
+  }
+  function clampTilt(lat) { return Math.max(-35, Math.min(35, lat)); }
+  const drawThumb = () => { previews.forEach(drawPreview); drawGlobe(); };
 
   function drawAll() { readPalette(); drawBackground(); drawThumb(); }
 

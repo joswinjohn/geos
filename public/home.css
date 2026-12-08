@@ -90,15 +90,6 @@ a.game-card:active { transform: translateY(0); }
 }
 a.game-card:hover .gc-go { filter: brightness(1.06); }
 
-/* Placeholder for games still to come */
-.game-card.soon {
-  background: transparent;
-  border: 1.5px dashed var(--line-strong);
-}
-.game-card.soon .gc-body { gap: 4px; padding: 14px 20px; }
-.game-card.soon .gc-name { font-size: 19px; color: var(--muted); }
-.game-card.soon .gc-desc { font-size: 14px; }
-
 @media (max-width: 620px) {
   .home { padding-top: 64px; }
   .game-card { flex-direction: column; }
