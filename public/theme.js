@@ -3,11 +3,19 @@
 (function () {
   var t = null;
   try {
-    // Carry over settings and best scores saved before the rename from Capitals to Geos.
-    ['theme', 'settings', 'best'].forEach(function (k) {
-      var old = localStorage.getItem('capitals.' + k);
-      if (old != null && localStorage.getItem('geos.' + k) == null) localStorage.setItem('geos.' + k, old);
-      localStorage.removeItem('capitals.' + k);
+    // Carry over data saved under older names: first "capitals.*" (before the rename to Geos),
+    // then "geos.settings" / "geos.best" (before each game had its own settings and scores).
+    var moves = [
+      ['capitals.theme', 'geos.theme'],
+      ['capitals.settings', 'geos.capitals.settings'],
+      ['capitals.best', 'geos.capitals.best'],
+      ['geos.settings', 'geos.capitals.settings'],
+      ['geos.best', 'geos.capitals.best'],
+    ];
+    moves.forEach(function (m) {
+      var old = localStorage.getItem(m[0]);
+      if (old != null && localStorage.getItem(m[1]) == null) localStorage.setItem(m[1], old);
+      localStorage.removeItem(m[0]);
     });
     t = JSON.parse(localStorage.getItem('geos.theme'));
   } catch (e) {}

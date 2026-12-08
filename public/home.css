@@ -108,7 +108,7 @@ a.game-card:hover .gc-go { filter: brightness(1.06); }
 }
 
 /* Top bar: the Geos name sits centred on its own, without the pill the game pages use */
-.home-topbar { justify-content: center; }
+.home-topbar { justify-content: center; position: absolute; } /* scrolls with the page: the title has no background to sit over the cards */
 .home-topbar .brand {
   height: 46px;
   padding: 0;

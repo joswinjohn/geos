@@ -1,4 +1,4 @@
-/* Capitals game. Theme tokens, buttons and the top bar are in ../shared.css. */
+/* The map quiz shared by the Capitals and Countries games. Theme tokens, buttons and the top bar are in ../shared.css. */
 
 /* ───────────────────────── Base ───────────────────────── */
 html, body { height: 100%; }
@@ -148,6 +148,11 @@ button.stat {
 .cap-marker.show { display: flex; animation: pop .35s var(--ease); }
 .cap-marker.fade { opacity: 0; transition: opacity .45s; }
 @keyframes pop { from { opacity: 0; transform: translate(-7px, -50%) scale(.8); } }
+/* Countries game: just the name, just above the country's centre so the country stays visible */
+.cap-marker.label-only { transform: translate(-50%, calc(-100% - 14px)); }
+.cap-marker.label-only .cap-dot { display: none; }
+.cap-marker.label-only.show { animation-name: pop-label; }
+@keyframes pop-label { from { opacity: 0; transform: translate(-50%, calc(-100% - 14px)) scale(.8); } }
 
 /* Results screen: country under the pointer */
 .hover-tip {
@@ -240,6 +245,7 @@ button.stat {
 .panel-foot { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; min-height: 22px; }
 .feedback { font-size: 15px; line-height: 1.4; color: var(--muted); }
 .feedback strong { color: var(--text); }
+.feedback .you-put { color: var(--muted); }
 .feedback.good { color: var(--good); }
 .feedback.bad { color: var(--bad); }
 .feedback.info { color: var(--skip); }

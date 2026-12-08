@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Borders · Geos</title>
+  <meta name="theme-color" content="#d6e4ec">
+  <meta name="description" content="Borders, a Geos map quiz: you're given a country and name every country it borders. Five countries a game, scored out of 500.">
+  <script src="../theme.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23e08a2c'/%3E%3Cpath d='M3 16h26M16 3c-5 4-5 22 0 26M16 3c5 4 5 22 0 26' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..600;1,9..144,500..600&amp;display=swap">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="../quiz/quiz.css">
+  <link rel="stylesheet" href="borders.css">
+</head>
+<body data-game="borders">
+  <canvas id="map" role="img" aria-label="Map with country borders"></canvas>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" id="homeLink" href="../index.html" title="All Geos games">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" />
+        <path d="M3 16h26M16 3c-5.5 4-5.5 22 0 26M16 3c5.5 4 5.5 22 0 26M5.5 9h21M5.5 23h21" />
+      </svg>
+      <span class="brand-name">Geos</span>
+      <span id="modeTag" class="mode-tag" hidden>Borders</span>
+    </a>
+
+    <div class="hud" id="hud" hidden>
+      <div class="progress" title="Country">
+        <div class="progress-text"><span id="progNum">1</span><span class="sep">/</span><span id="progTotal">5</span></div>
+        <div class="bar"><div id="bar"></div></div>
+      </div>
+      <div class="stat total" title="Score so far, out of 100 for each country"><span class="k">Score</span><span id="hudScore">0</span></div>
+      <div class="stat time" title="Time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span id="timer">0:00</span></div>
+    </div>
+
+    <div class="actions">
+      <button id="menuBtn" class="btn ghost small" type="button" hidden>Menu</button>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch to dark mode" title="Toggle dark / light mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="map-controls" id="mapControls">
+    <button id="zoomIn" class="icon-btn" type="button" aria-label="Zoom in" title="Zoom in">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="zoomOut" class="icon-btn" type="button" aria-label="Zoom out" title="Zoom out">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="recenter" class="icon-btn" type="button" aria-label="Recenter map" title="Recenter">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg>
+    </button>
+  </div>
+
+  <section id="panel" class="panel" hidden aria-label="Question">
+    <div class="panel-top">
+      <div class="prompt-label" id="promptLabel">Name every country that borders</div>
+      <div class="round-tally" id="roundTally" title="Right guesses out of all your guesses for this country"></div>
+    </div>
+    <h2 id="countryName" class="country-name">&nbsp;</h2>
+    <form id="guessForm" class="guess-row" autocomplete="off" novalidate>
+      <input id="guess" type="text" placeholder="Type a neighbouring country…" autocomplete="off" autocorrect="off"
+             autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Neighbouring country">
+      <button type="submit" id="submitBtn" class="btn primary">Guess</button>
+      <button type="button" id="giveUpBtn" class="btn ghost" title="Show the neighbours you haven't named. Each one counts as a wrong guess">Give up</button>
+      <button type="button" id="nextBtn" class="btn primary" hidden>Next country <span aria-hidden="true">→</span></button>
+    </form>
+    <div class="panel-foot">
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div id="menu" class="overlay">
+    <div class="sheet menu-sheet">
+      <a class="eyebrow back-link" href="../index.html"><span aria-hidden="true">←</span> All games</a>
+      <h1>Name the neighbours.</h1>
+      <p class="lede">You're given a country: name every country it shares a land border with. There are five countries a game, each worth 100 points.</p>
+      <ul class="rules">
+        <li>Each country scores the right guesses out of all your guesses: name 5 neighbours in 6 guesses and you score 5/6, which is 83 points.</li>
+        <li>A right answer is accepted as soon as you've typed it. A wrong one counts when you press Enter, so a half-typed name never costs you. Typos, and names that aren't countries, don't count.</li>
+        <li>Giving up shows the neighbours you missed, and each one counts as a wrong guess.</li>
+      </ul>
+      <div class="start-row">
+        <button id="startBtn" class="btn primary" type="button">Start <span aria-hidden="true">→</span></button>
+        <span class="best-line" id="menuBest">Not played yet</span>
+      </div>
+      <p class="fine" id="fineText"></p>
+    </div>
+  </div>
+
+  <div id="results" class="overlay results-overlay" hidden>
+    <div class="sheet results-sheet" role="dialog" aria-labelledby="resultsTitle">
+      <p class="eyebrow">Borders</p>
+      <h1 id="resultsTitle">Finished</h1>
+      <div class="score-big"><span id="resScore">0</span><span class="of">/ 500</span></div>
+      <div class="res-stats">
+        <div><span class="k">Accuracy</span><span class="v" id="resPct">0%</span></div>
+        <div><span class="k">Time</span><span class="v" id="resTime">0:00</span></div>
+        <div><span class="k">Best</span><span class="v" id="resBest">–</span></div>
+      </div>
+      <div id="newBest" class="badge" hidden>New best!</div>
+      <div class="missed-wrap">
+        <h3>Your countries</h3>
+        <ul id="roundList" class="missed-list round-list"></ul>
+      </div>
+      <div class="res-actions">
+        <button id="againBtn" class="btn primary" type="button">Play again</button>
+        <button id="homeBtn" class="btn ghost" type="button">All games</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../vendor/d3.min.js"></script>
+  <script src="../vendor/topojson-client.min.js"></script>
+  <script src="../data/world.js"></script>
+  <script src="../data/world-lo.js"></script>
+  <script src="../data/capitals.js"></script>
+  <script src="../data/country-names.js"></script>
+  <script src="borders.js"></script>
+</body>
+</html>

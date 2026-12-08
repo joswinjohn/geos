@@ -1,0 +1,30 @@
+/* Borders: what the shared quiz styles don't cover. */
+
+.stat.total { gap: 6px; color: var(--text); font-variant-numeric: tabular-nums; }
+.stat.total .k { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.round-tally { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.round-tally b { color: var(--text); }
+
+#guess.shake { animation: shake .32s var(--ease, ease); border-color: var(--bad); }
+@keyframes shake {
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+
+.rules { margin: 4px 0 18px; padding-left: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.rules li + li { margin-top: 6px; }
+
+.start-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.start-row .btn { padding-inline: 22px; }
+.best-line { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.round-list li span:first-child { color: var(--text); font-weight: 600; }
+.round-list li small { display: block; color: var(--muted); font-weight: 500; font-size: 12.5px; margin-top: 2px; }
+.round-list li span:last-child { font-weight: 500; color: var(--muted); white-space: nowrap; }
+.round-list li span:last-child b { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  #guess.shake { animation: none; }
+}

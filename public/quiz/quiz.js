@@ -58,8 +58,84 @@
     return prev[b.length];
   }
 
+  // ───────────────────────── Games ─────────────────────────
+  // Every game is this same quiz: a country is highlighted and you type an answer about it.
+  // The page picks one with <body data-game="…">.
+  const GAMES = {
+    capitals: {
+      regions: true,       // offer the sub-region maps as well as the continents
+      namesToggle: true,   // the country's name is shown (with a setting to hide it)
+      answers: (e) => [e.cap, ...(e.alt || [])],
+      display: (e) => e.display || e.cap,
+      noun: 'capital', nouns: 'capitals',
+      item: 'country', items: 'countries',  // what is highlighted on the map
+      question: '',                          // capitals shows the country's name instead
+      prompt: { one: 'What is the capital of', all: 'Name every capital in' },
+      placeholder: { one: 'Type the capital…', all: 'Type any capital…' },
+      lede: {
+        one: "Each round highlights a country on the map. Type its capital: it's accepted as soon as it's right. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted (press Enter for those). Skip a country to come back to it later.",
+        all: "Pick a region and type every capital you can think of, in any order. Each one you name fills in its country on the map. Accents are optional and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
+      },
+      answerHtml: (e) => `${escapeHtml(e.c)}: <strong>${escapeHtml(e.display)}</strong>`,
+      otherHint: (owner) => ` That's the capital of ${escapeHtml(owner.c)}.`,
+      outside: (owner, mode) => `<strong>✗ ${escapeHtml(owner.display)}</strong> is the capital of ${escapeHtml(owner.c)}, which isn't in ${escapeHtml(mode.name)}.`,
+      tip: (e) => [e.c, e.display],      // results hover: small line, big line
+      row: (e) => [e.c, e.display],      // results missed list: left, right (also given the mode)
+      labelOnly: false,                  // map marker: a dot at the capital with its name
+    },
+    countries: {
+      regions: false,
+      namesToggle: false,  // the name is the answer, so it is never shown
+      answers: (e) => [e.c, ...((window.COUNTRY_ALT || {})[e.c] || [])],
+      display: (e) => e.c,
+      noun: 'country', nouns: 'countries',
+      item: 'country', items: 'countries',
+      question: 'Which country is this?',
+      prompt: { one: 'Highlighted on the map', all: 'Name every country in' },
+      placeholder: { one: 'Type the country…', all: 'Type any country…' },
+      lede: {
+        one: "Each round highlights a country on the map. Type its name: it's accepted as soon as it's right. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional, common short names work (UK, Ivory Coast, Czech Republic) and small typos are accepted (press Enter for those). Skip a country to come back to it later.",
+        all: "Pick a map and type every country you can think of, in any order. Each one you name fills in on the map. Accents are optional, common short names work and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
+      },
+      answerHtml: (e) => `<strong>${escapeHtml(e.c)}</strong>`,
+      otherHint: (owner, typed) => (normalize(owner.c) === normalize(typed) ? '' : ` That's ${escapeHtml(owner.c)}.`),
+      outside: (owner, mode) => `<strong>✗ ${escapeHtml(owner.c)}</strong> isn't in ${escapeHtml(mode.name)}.`,
+      tip: (e) => [e.cont, e.c],
+      row: (e, mode) => [e.c, mode.cont ? '' : e.cont],
+      labelOnly: true,                   // map marker: just the name, over the country
+    },
+    rivers: {
+      lines: true,         // the answers are rivers, drawn as lines over the map (data/rivers.js)
+      minPerMode: 4,       // leave out maps with fewer rivers than this (Oceania has two)
+      regions: false,
+      namesToggle: false,
+      source: () => (window.RIVERS || []).map((r) => ({ c: r.name, cont: r.cont, ll: r.ll, alt: r.alt, lines: r.lines })),
+      // "Nile", "Nile River" and "River Nile" all count.
+      answers: (e) => [e.c, ...(e.alt || [])].flatMap((n) => (/river/i.test(n) ? [n] : [n, `${n} River`, `River ${n}`])),
+      display: (e) => e.c,
+      noun: 'river', nouns: 'rivers',
+      item: 'river', items: 'rivers',
+      question: 'Which river is this?',
+      prompt: { one: 'Highlighted on the map', all: 'Name every river in' },
+      placeholder: { one: 'Type the river…', all: 'Type any river…' },
+      lede: {
+        one: "Each round highlights a river on the map. Type its name: it's accepted as soon as it's right. Wrong guesses don't count against you, so keep trying; the only way to miss a river is to reveal its answer. Accents are optional, \"River\" is optional, other common names work (Yellow River, Dnieper) and small typos are accepted (press Enter for those). Skip a river to come back to it later.",
+        all: "Pick a map and type every river you can think of, in any order. Each one you name lights up on the map. Accents are optional, \"River\" is optional, other common names work and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
+      },
+      answerHtml: (e) => `<strong>${escapeHtml(e.c)}</strong>`,
+      otherHint: (owner, typed) => (normalize(owner.c) === normalize(typed) ? '' : ` That's the ${escapeHtml(owner.c)}.`),
+      outside: (owner, mode) => `<strong>✗ The ${escapeHtml(owner.c)}</strong> isn't in ${escapeHtml(mode.name)}.`,
+      tip: (e) => [e.cont, e.c],
+      row: (e, mode) => [e.c, mode.cont ? '' : e.cont],
+      labelOnly: true,
+    },
+  };
+  const GAME_KEY = GAMES[document.body.dataset.game] ? document.body.dataset.game : 'capitals';
+  const G = GAMES[GAME_KEY];
+  const KEYS = { settings: `geos.${GAME_KEY}.settings`, best: `geos.${GAME_KEY}.best` };
+
   // ───────────────────────── Data ─────────────────────────
-  const MODES = [
+  const ALL_MODES = [
     { key: 'world', name: 'The World', cont: null, bbox: [[-168, -50], [188, 72]] },
     { key: 'africa', name: 'Africa', cont: 'Africa', bbox: [[-25, -36], [58, 38]] },
     { key: 'asia', name: 'Asia', cont: 'Asia', bbox: [[26, -11], [146, 55]] },
@@ -79,6 +155,7 @@
     { key: 'south-asia', name: 'South & Central Asia', cont: 'Asia', sub: 'South & Central Asia', bbox: [[46, -1], [93, 56]] },
     { key: 'west-asia', name: 'Western Asia', cont: 'Asia', sub: 'Western Asia', bbox: [[25, 12], [64, 44]] },
   ];
+  let MODES = ALL_MODES.filter((m) => G.regions || !m.sub);
   const inMode = (m, e) => (m.sub ? e.sub === m.sub : !m.cont || e.cont === m.cont);
 
   const topo = window.WORLD_TOPO;
@@ -89,21 +166,44 @@
   const LO_DETAIL_BELOW = 2.5; // use simplified shapes while zoomed out less than this × the world view
   const graticule = d3.geoGraticule10();
 
-  const entries = window.CAPITALS.map((d) => ({ ...d }));
-  const entryByFeature = new Map();
-  const capitalOwner = new Map(); // normalized capital → entry (for "that's the capital of …")
-  for (const e of entries) {
-    const f = features.find((ft) => (e.mapName ? ft.properties.name === e.mapName : ft.id === e.id)) || null;
-    e.feature = f;
-    if (f) entryByFeature.set(f, e);
-    e.area = f ? d3.geoArea(f) : 0;
-    e.answers = [e.cap, ...(e.alt || [])].map(normalize);
-    e.display = e.display || e.cap;
-    for (const a of e.answers) if (!capitalOwner.has(a)) capitalOwner.set(a, e);
+  // Where to put a country's name on the map: the centre of its largest piece of land.
+  function labelPoint(f) {
+    const g = f.geometry;
+    if (g.type !== 'MultiPolygon') return d3.geoCentroid(f);
+    let best = null, bestA = -1;
+    for (const coordinates of g.coordinates) {
+      const poly = { type: 'Polygon', coordinates };
+      const a = d3.geoArea(poly);
+      if (a > bestA) { bestA = a; best = poly; }
+    }
+    return d3.geoCentroid(best);
   }
-  const shapes = features.map((f, i) => ({ f, lo: featuresLo[i] || f, b: d3.geoBounds(f), e: entryByFeature.get(f) || null }));
+  const entries = (G.source ? G.source() : window.CAPITALS).map((d) => ({ ...d }));
+  const entryByFeature = new Map();
+  // Each country's continent, to shade the map outside the chosen continent in the Rivers game.
+  const contByFeature = new Map();
+  for (const d of window.CAPITALS || []) {
+    const f = features.find((ft) => (d.mapName ? ft.properties.name === d.mapName : ft.id === d.id));
+    if (f) contByFeature.set(f, d.cont);
+  }
+  const answerOwner = new Map(); // normalized answer → entry (for "that's the capital of …" / "that's France")
+  for (const e of entries) {
+    const f = G.lines
+      ? { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: e.lines } }
+      : features.find((ft) => (e.mapName ? ft.properties.name === e.mapName : ft.id === e.id)) || null;
+    e.feature = f;
+    if (f && !G.lines) entryByFeature.set(f, e);
+    e.area = f && !G.lines ? d3.geoArea(f) : 0;
+    if (G.lines) e.bounds = d3.geoBounds(f);
+    e.answers = G.answers(e).map(normalize);
+    e.display = G.display(e);
+    for (const a of e.answers) if (!answerOwner.has(a)) answerOwner.set(a, e);
+    e.labelLL = G.labelOnly && f && !G.lines ? labelPoint(f) : e.ll;
+  }
+  const shapes = features.map((f, i) => ({ f, lo: featuresLo[i] || f, b: d3.geoBounds(f), e: entryByFeature.get(f) || null, cont: contByFeature.get(f) }));
   const shapeOf = new Map(shapes.filter((s) => s.e).map((s) => [s.e, s]));
   const entriesFor = (mode) => entries.filter((e) => inMode(mode, e));
+  if (G.minPerMode) MODES = MODES.filter((m) => entriesFor(m).length >= G.minPerMode);
 
   // ───────────────────────── Elements ─────────────────────────
   const canvas = $('map');
@@ -131,7 +231,7 @@
       other: v('--map-other'), border: v('--map-border'), target: v('--map-target'),
       targetStroke: v('--map-target-stroke'), correct: v('--map-correct'), missed: v('--map-missed'),
       dot: v('--map-dot'), good: v('--good'), bad: v('--bad'), accent: v('--accent'),
-      skipped: v('--map-skipped'), skip: v('--skip'), text: v('--text'),
+      skipped: v('--map-skipped'), skip: v('--skip'), text: v('--text'), river: v('--map-river'),
     };
   }
   function setTheme(t, persist) {
@@ -288,7 +388,7 @@
     for (const s of shapes) {
       if (s.b[1][1] < latB || s.b[0][1] > latT) continue;
       if (!wrapAll && !overlaps(s.b, lonL, lonR)) continue;
-      const st = styleOf(s.e);
+      const st = G.lines ? landStyle(s, game.mode) : styleOf(s.e);
       if (st === 'target') target = s; else groups[st].push(s);
     }
 
@@ -318,8 +418,9 @@
       ctx.lineWidth = lw + 0.9;
       ctx.stroke();
     }
+    if (G.lines) drawRivers(zoomRatio);
     // Country under the pointer on the results screen
-    const hv = game.phase === 'done' && hover ? shapeOf.get(hover) : null;
+    const hv = !G.lines && game.phase === 'done' && hover ? shapeOf.get(hover) : null;
     if (hv) {
       ctx.beginPath();
       path(hv[geo]);
@@ -332,8 +433,13 @@
     const active = game.mode ? game.pool : entries;
     let targetTiny = false;
     for (const e of active) {
-      const px = Math.sqrt(e.area) * k / Math.cos(e.ll[1] * RAD);
       const isTarget = game.target === e && playing();
+      if (G.lines) {
+        // A river that is only a few pixels long at this zoom gets the pulsing marker.
+        if (isTarget) targetTiny = Math.max((e.bounds[1][0] - e.bounds[0][0]) * RAD, merc(e.bounds[1][1]) - merc(e.bounds[0][1])) * k < 30;
+        continue;
+      }
+      const px = Math.sqrt(e.area) * k / Math.cos(e.ll[1] * RAD);
       if (isTarget) { targetTiny = px < 20; continue; }
       if (px >= 5) continue;
       const p = projection(e.ll);
@@ -349,7 +455,7 @@
       ctx.stroke();
     }
 
-    // HTML markers: pulse for small targets, and the last answer's capital
+    // HTML markers: pulse for small targets, and the last answer (capital or country name)
     const t = game.target;
     if (t && playing() && targetTiny) {
       const p = projection(t.ll);
@@ -359,10 +465,76 @@
       el.pulse.style.display = 'none';
     }
     if (game.flash) {
-      const p = projection(game.flash.ll);
+      const p = projection(game.flash.labelLL);
       el.capMarker.style.left = `${p[0]}px`;
       el.capMarker.style.top = `${p[1]}px`;
     }
+  }
+
+  // ── Rivers game: the land is plain, and the rivers are drawn over it ──
+  // Countries outside the chosen continent are shaded, as in the other games.
+  function landStyle(s, mode) {
+    if (!s.cont) return 'other';
+    return mode && mode.cont && s.cont !== mode.cont ? 'out' : 'land';
+  }
+  const riverWidth = (zoomRatio) => clamp(1.2 + Math.log2(zoomRatio) * 0.45, 1.2, 3.2);
+  function drawRivers(zoomRatio) {
+    const w = riverWidth(zoomRatio);
+    const groups = { land: [], skipped: [], correct: [], missed: [] };
+    let target = null;
+    for (const e of game.mode ? game.pool : entries) {
+      const st = styleOf(e);
+      if (st === 'out') continue;
+      if (st === 'target') target = e; else groups[st].push(e);
+    }
+    const color = { land: pal.river, skipped: pal.skip, correct: pal.good, missed: pal.bad };
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const key of ['land', 'skipped', 'correct', 'missed']) {
+      if (!groups[key].length) continue;
+      ctx.beginPath();
+      for (const e of groups[key]) path(e.feature);
+      ctx.strokeStyle = color[key];
+      ctx.lineWidth = key === 'land' ? w : w + 0.8;
+      ctx.stroke();
+    }
+    const hv = game.phase === 'done' ? hover : null;
+    for (const e of [hv, target]) {
+      if (!e) continue;
+      // A wide glow under a darker core, so the river stands out from the others.
+      ctx.beginPath();
+      path(e.feature);
+      ctx.strokeStyle = e === target ? pal.target : pal.text;
+      ctx.globalAlpha = e === target ? 0.85 : 0.25;
+      ctx.lineWidth = w + 7;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = e === target ? pal.targetStroke : color[styleOf(e)] || pal.river;
+      ctx.lineWidth = w + 1.4;
+      ctx.stroke();
+    }
+  }
+  // The river within a few pixels of a point on the screen, if any.
+  function riverAt(list, px, py, maxD = 9) {
+    applyProjection();
+    let best = null, bestD = maxD;
+    for (const e of list) {
+      for (const line of e.lines) {
+        let prev = null;
+        for (const ll of line) {
+          const p = projection(ll);
+          if (prev && p) {
+            const dx = p[0] - prev[0], dy = p[1] - prev[1];
+            const len2 = dx * dx + dy * dy;
+            const t = len2 ? clamp(((px - prev[0]) * dx + (py - prev[1]) * dy) / len2, 0, 1) : 0;
+            const d = Math.hypot(px - (prev[0] + t * dx), py - (prev[1] + t * dy));
+            if (d < bestD) { bestD = d; best = e; }
+          }
+          prev = p;
+        }
+      }
+    }
+    return best;
   }
 
   // ── Pan / zoom interaction ──
@@ -446,7 +618,7 @@
   // Guess until you get it right (a correct guess moves straight on). Only Reveal counts as a miss.
   const game = {
     mode: null,          // MODES entry
-    type: 'one',         // 'one': one highlighted country at a time | 'all': name every capital, any order
+    type: 'one',         // 'one': one highlighted country at a time | 'all': name every answer, any order
     pool: [],            // entries that belong to the mode (for map styling)
     retry: false,        // this round is "retry missed"
     total: 0,
@@ -463,7 +635,7 @@
     finalMissed: 0,
     namesHiddenAll: false,
     copying: false,      // answer revealed: the player must type it out before moving on
-    flash: null,         // capital briefly shown on the map after answering
+    flash: null,         // answer briefly shown on the map after answering
     flashTimers: [],
     t0: 0,
     elapsed: 0,
@@ -473,15 +645,13 @@
   const resolved = () => game.correct + game.learned + game.finalMissed;
 
   // ── Settings ──
-  const settings = Object.assign({ showNames: true, repeatMissed: false, gameType: 'one' }, store.get('geos.settings', {}));
+  const settings = Object.assign({ showNames: true, repeatMissed: false, gameType: 'one' }, store.get(KEYS.settings, {}));
+  const namesShown = () => G.namesToggle && settings.showNames;
   if (settings.gameType !== 'one' && settings.gameType !== 'all') settings.gameType = 'one';
-  const optNames = [$('optNamesMenu'), $('optNamesGame')];
+  const optNames = [$('optNamesMenu'), $('optNamesGame')].filter(Boolean);
   const optRepeat = [$('optRepeatMenu'), $('optRepeatGame')];
   const optType = [...document.querySelectorAll('input[name="gameType"]')];
-  const LEDE = {
-    one: "Each round highlights a country on the map. Type its capital: it's accepted as soon as it's right. Wrong guesses don't count against you, so keep trying; the only way to miss a country is to reveal its answer. Accents are optional and small typos are accepted (press Enter for those). Skip a country to come back to it later.",
-    all: "Pick a region and type every capital you can think of, in any order. Each one you name fills in its country on the map. Accents are optional and small typos are accepted (press Enter for those). When you're stuck, give up to see the ones you missed.",
-  };
+  const LEDE = G.lede;
   function setGameType(v) {
     settings.gameType = v;
     saveSettings();
@@ -490,7 +660,7 @@
     if (!el.menu.hidden) renderModeCards();
   }
   function saveSettings() {
-    store.set('geos.settings', settings);
+    store.set(KEYS.settings, settings);
     optNames.forEach((o) => { o.checked = settings.showNames; });
     optRepeat.forEach((o) => { o.checked = settings.repeatMissed; });
     optType.forEach((o) => {
@@ -516,13 +686,13 @@
   optType.forEach((o) => o.addEventListener('change', () => { if (o.checked) setGameType(o.value); }));
 
   const bestKey = (modeKey, hidden, type) => modeKey + (type === 'all' ? ':all' : hidden ? ':hidden' : '');
-  function bestFor(key) { return store.get('geos.best', {})[key] || null; }
+  function bestFor(key) { return store.get(KEYS.best, {})[key] || null; }
   function saveBest(key, rec) {
-    const all = store.get('geos.best', {});
+    const all = store.get(KEYS.best, {});
     const prev = all[key];
     const better = !prev || rec.correct / rec.total > prev.correct / prev.total ||
       (rec.correct / rec.total === prev.correct / prev.total && rec.ms < prev.ms);
-    if (better) { all[key] = rec; store.set('geos.best', all); }
+    if (better) { all[key] = rec; store.set(KEYS.best, all); }
     return better;
   }
 
@@ -563,7 +733,7 @@
     game.finalMissed = 0;
     game.status.clear();
     game.everMissed.clear();
-    game.namesHiddenAll = type === 'one' && !settings.showNames;
+    game.namesHiddenAll = type === 'one' && G.namesToggle && !settings.showNames;
     game.elapsed = 0;
     el.menu.hidden = true;
     el.results.hidden = true;
@@ -591,18 +761,18 @@
     el.giveUpBtn.hidden = !all;
     el.missedStat.hidden = all;
     el.skippedBtn.hidden = all;
-    el.promptLabel.textContent = all ? 'Name every capital in' : 'What is the capital of';
+    el.promptLabel.textContent = G.prompt[type];
     el.countryName.classList.remove('hidden-name');
   }
 
-  // ── Name them all: type any capital in the region, in any order ──
+  // ── Name them all: type any answer in the region, in any order ──
   // game.pending holds the countries not named yet; there is no current target.
   function startNameAll() {
     game.target = null;
     game.phase = 'asking';
     setCopying(false);
     el.countryName.textContent = game.mode.cont ? game.mode.name : 'the world';
-    el.guess.placeholder = 'Type any capital…';
+    el.guess.placeholder = G.placeholder.all;
     updateHud();
     renderSkippedList();
     el.guess.focus({ preventScroll: true });
@@ -610,37 +780,79 @@
   }
 
   const unnamedMatching = (g) => game.pending.filter((e) => e.answers.includes(g));
-  // A longer answer still to come starts with what's typed (e.g. "Kuwait" → "Kuwait City"): wait for Enter.
+  // A longer answer still to come starts with what's typed (e.g. "Niger" → "Nigeria", "Kuwait" → "Kuwait City").
   const couldContinue = (g) => game.pending.some((e) => e.answers.some((a) => a.length > g.length && a.startsWith(g)));
 
-  // Accept as soon as the typed text is exactly an unnamed capital.
+  // Accept as soon as the typed text is exactly an unnamed answer. If it is also the start of a longer
+  // answer, it is held (see continueHeld) so the player can keep typing towards that one.
   function autoAcceptAll() {
     const g = normalize(el.guess.value);
-    if (!g || couldContinue(g)) return;
+    if (!g) return;
     const hits = unnamedMatching(g);
-    if (hits.length) acceptNamed(hits, true);
+    if (hits.length) acceptNamed(hits, null, couldContinue(g) ? g : null);
+  }
+
+  // ── An answer that is the start of a longer one ("Niger" / "Nigeria", "Kuwait" / "Kuwait City") ──
+  // It is accepted at once and the box is cleared, but the game remembers it for the next keystrokes
+  // ("held"). If they carry it on towards the longer answer: in "name them all", completing another
+  // unnamed answer swaps the first one for it; in "one at a time", the keystrokes are cleared away
+  // instead of being left in the next question's box. Anything else is a fresh answer.
+  let held = null; // { norm: the accepted text, normalized; list: the entries it gave }
+  function unname(list) {
+    for (const e of list) {
+      game.status.delete(e);
+      game.correct--;
+      game.pending.push(e);
+    }
+  }
+  // Called on each keystroke while an answer is held. Returns true when the keystroke was dealt with here.
+  function continueHeld() {
+    const h = held;
+    const g = normalize(el.guess.value);
+    if (!g) return true; // a space, or nothing yet
+    const both = h.norm + g;
+    const all = game.type === 'all';
+    if (all) {
+      const hits = unnamedMatching(both);
+      if (hits.length) {
+        // "Niger" then "ia": it was Nigeria all along.
+        unname(h.list);
+        acceptNamed(hits, null, couldContinue(both) ? both : null);
+        return true;
+      }
+    }
+    const pool = all ? [...game.pending, ...h.list] : entries;
+    if (pool.some((e) => e.answers.some((a) => a.length > both.length && a.startsWith(both)))) return true; // still on the way
+    held = null;
+    if (pool.some((e) => e.answers.includes(both))) {
+      // Typed out a longer answer that gives nothing new ("Kuwait City" after "Kuwait"): clear it away.
+      el.guess.value = '';
+      el.guess.className = game.copying ? 'copy' : '';
+      return true;
+    }
+    return false; // something else: a fresh answer
   }
 
   function submitAll(typed) {
     const g = normalize(typed);
     if (!g) { shake(); return; }
     const hits = unnamedMatching(g);
-    if (hits.length) { acceptNamed(hits, true); return; }
+    if (hits.length) { acceptNamed(hits, null); return; }
     const named = game.pool.find((e) => game.status.get(e) === 'correct' && e.answers.includes(g));
     if (named) {
       setFeedback(`Already named: ${answerHtml(named)}.`, 'info');
       el.guess.select();
       return;
     }
-    const owner = capitalOwner.get(g);
+    const owner = answerOwner.get(g);
     if (owner && !game.pool.includes(owner)) {
-      setFeedback(`<strong>✗ ${escapeHtml(owner.display)}</strong> is the capital of ${escapeHtml(owner.c)}, which isn't in ${escapeHtml(game.mode.name)}.`, 'bad');
+      setFeedback(G.outside(owner, game.mode), 'bad');
       el.guess.className = 'bad';
       shake();
       el.guess.select();
       return;
     }
-    // Small typos: the closest unnamed capital within tolerance.
+    // Small typos: the closest unnamed answer within tolerance.
     let best = null, bestD = Infinity;
     if (!owner) {
       for (const e of game.pending) {
@@ -652,25 +864,27 @@
         }
       }
     }
-    if (best) { acceptNamed([best], false); return; }
-    setFeedback(`<strong>✗ ${escapeHtml(typed)}</strong> isn't a capital in ${escapeHtml(game.mode.cont ? game.mode.name : 'the list')}.`, 'bad');
+    if (best) { acceptNamed([best], typed); return; }
+    setFeedback(`<strong>✗ ${escapeHtml(typed)}</strong> isn't a ${G.noun} in ${escapeHtml(game.mode.cont ? game.mode.name : 'the list')}.`, 'bad');
     el.guess.className = 'bad';
     shake();
     el.guess.select();
   }
 
-  function acceptNamed(list, exact) {
+  // typo: what was typed, when it was a typo of the answer (null when exact).
+  function acceptNamed(list, typo, keep) {
     for (const e of list) {
       game.status.set(e, 'correct');
       game.correct++;
     }
     game.pending = game.pending.filter((e) => !list.includes(e));
-    const spelled = exact ? '' : ` (spelled ${escapeHtml(list[0].cap)})`;
+    const spelled = typo ? youPut(typo) : '';
     const left = game.pending.length;
     setFeedback(`<strong>✓</strong> ${list.map(answerHtml).join(', ')}${spelled}`, 'good');
     setNote(left ? `${left} to go.` : '');
     el.guess.value = '';
     el.guess.className = 'good';
+    held = keep && left ? { norm: keep, list } : null;
     flashCapital(list[0], true);
     updateHud();
     requestRender();
@@ -680,7 +894,7 @@
   function giveUp() {
     if (!playing() || game.type !== 'all') return;
     const n = game.pending.length;
-    if (n && !window.confirm(`Give up and see the ${n} ${n === 1 ? 'capital' : 'capitals'} you didn't name?`)) { el.guess.focus(); return; }
+    if (n && !window.confirm(`Give up and see the ${n} ${n === 1 ? G.noun : G.nouns} you didn't name?`)) { el.guess.focus(); return; }
     for (const e of game.pending) closeAsMissed(e);
     game.pending = [];
     clearFlash();
@@ -729,8 +943,8 @@
   function showCountryName(animate) {
     const e = game.target;
     if (!e) return;
-    el.countryName.textContent = settings.showNames ? e.c : 'the highlighted country';
-    el.countryName.classList.toggle('hidden-name', !settings.showNames);
+    el.countryName.textContent = !G.namesToggle ? G.question : settings.showNames ? e.c : 'the highlighted country';
+    el.countryName.classList.toggle('hidden-name', G.namesToggle && !settings.showNames);
     if (animate) {
       el.countryName.classList.remove('swap');
       void el.countryName.offsetWidth;
@@ -742,7 +956,7 @@
     const g = normalize(guess);
     if (!g) return { ok: false, empty: true };
     if (e.answers.includes(g)) return { ok: true, exact: true };
-    const owner = capitalOwner.get(g);
+    const owner = answerOwner.get(g);
     if (owner && owner !== e) return { ok: false, other: owner };
     for (const a of e.answers) {
       const tol = a.length >= 10 ? 2 : a.length >= 5 ? 1 : 0;
@@ -751,20 +965,29 @@
     return { ok: false };
   }
 
-  const answerHtml = (e) => `${escapeHtml(e.c)}: <strong>${escapeHtml(e.display)}</strong>`;
+  const answerHtml = G.answerHtml;
+  const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const youPut = (typed) => ` <span class="you-put">(you put ${escapeHtml(capFirst(typed))})</span>`;
 
   // One at a time: accept as soon as the typed text is exactly the answer (also when typing out a
-  // revealed answer). Wait if a longer answer starts with it ("Kuwait" → "Kuwait City"); typos need Enter.
+  // revealed answer); typos need Enter. If a longer answer starts with it ("Kuwait" → "Kuwait City"),
+  // it is held so the rest of that answer doesn't end up in the next question's box.
   function autoAcceptOne() {
     const e = game.target;
     const g = normalize(el.guess.value);
     if (!e || !g || !e.answers.includes(g)) return;
-    if (e.answers.some((a) => a.length > g.length && a.startsWith(g))) return;
+    const longer = entries.some((x) => x.answers.some((a) => a.length > g.length && a.startsWith(g)));
     submit();
+    if (longer && playing()) held = { norm: g, list: [e] };
   }
 
   function submit() {
     if (!playing()) return;
+    if (held) {
+      // Enter after a held answer: the box holds only what came after it, judged on its own.
+      held = null;
+      if (!normalize(el.guess.value)) return;
+    }
     const e = game.target;
     const typed = el.guess.value.trim();
     if (game.type === 'all') { submitAll(typed); return; }
@@ -775,13 +998,13 @@
       const wasMissed = game.status.get(e) === 'again';
       game.status.set(e, wasMissed ? 'learned' : 'correct');
       if (wasMissed) game.learned++; else game.correct++;
-      const spelled = res.exact ? '' : ` (spelled ${escapeHtml(e.cap)})`;
+      const spelled = res.exact ? '' : youPut(typed);
       setFeedback(`<strong>✓ Correct.</strong> ${answerHtml(e)}${spelled}`, 'good');
       flashCapital(e, true);
       advance();
     } else {
       // Wrong guesses never count against you: stay on this country and try again.
-      const other = res.other ? ` That's the capital of ${escapeHtml(res.other.c)}.` : '';
+      const other = res.other ? G.otherHint(res.other, typed) : '';
       setFeedback(`<strong>✗ Not ${escapeHtml(typed)}.</strong>${other} Try again, skip it, or reveal the answer.`, 'bad');
       el.guess.className = 'bad';
       shake();
@@ -793,14 +1016,14 @@
     if (!playing() || game.copying || game.type === 'all') return;
     const e = game.target;
     if (!game.pending.length && !game.skipped.length) {
-      setFeedback('This is the last country left. Guess it or reveal the answer.', 'info');
+      setFeedback(`This is the last ${G.item} left. Guess it or reveal the answer.`, 'info');
       shake();
       el.guess.focus();
       return;
     }
     game.status.set(e, 'skipped');
     game.skipped.push(e);
-    setFeedback(`Skipped${settings.showNames ? ` ${escapeHtml(e.c)}` : ''}. It's in your skipped list.`, 'info');
+    setFeedback(`Skipped${namesShown() ? ` ${escapeHtml(e.c)}` : ''}. It's in your skipped list.`, 'info');
     advance();
   }
 
@@ -836,7 +1059,7 @@
     renderSkippedList();
   }
 
-  // After a reveal: the typed text must match the capital (accents and punctuation optional).
+  // After a reveal: the typed text must match the answer (accents and punctuation optional).
   function submitCopy(e, typed) {
     const g = normalize(typed);
     if (g && e.answers.includes(g)) {
@@ -846,17 +1069,18 @@
       advance();
       return;
     }
-    setFeedback(`Type <strong>${escapeHtml(e.cap)}</strong> to continue.`, 'bad');
+    setFeedback(`Type <strong>${escapeHtml(e.display)}</strong> to continue.`, 'bad');
     el.guess.className = 'bad';
     shake();
     el.guess.select();
   }
 
   function setCopying(on) {
+    held = null;
     game.copying = on;
     el.skipBtn.disabled = on;
     el.revealBtn.disabled = on;
-    el.guess.placeholder = on && game.target ? `Type ${game.target.cap}…` : 'Type the capital…';
+    el.guess.placeholder = on && game.target ? `Type ${game.target.display}…` : G.placeholder.one;
     el.guess.value = '';
     el.guess.className = on ? 'copy' : '';
     el.panel.classList.toggle('copying', on);
@@ -882,11 +1106,11 @@
     const cur = game.status.get(game.target) === 'skipped' ? game.target : null;
     const n = game.skipped.length + (cur ? 1 : 0);
     if (!n) return;
-    if (!window.confirm(`Reveal the answers to ${n} skipped ${n === 1 ? 'country' : 'countries'}? They will count as missed.`)) return;
+    if (!window.confirm(`Reveal the answers to ${n} skipped ${n === 1 ? G.item : G.items}? They will count as missed.`)) return;
     for (const e of game.skipped) closeAsMissed(e);
     game.skipped = [];
     closeSkipped();
-    setFeedback(`Revealed ${n} skipped ${n === 1 ? 'country' : 'countries'}. Their answers are in the results.`, 'bad');
+    setFeedback(`Revealed ${n} skipped ${n === 1 ? G.item : G.items}. Their answers are in the results.`, 'bad');
     if (cur) { closeAsMissed(cur); advance(); } else { updateHud(); renderSkippedList(); requestRender(); }
   }
 
@@ -922,12 +1146,13 @@
     list.innerHTML = '';
     $('missedCount').textContent = missed.length ? `(${missed.length})` : '';
     if (!missed.length) {
-      list.innerHTML = `<li class="perfect">No misses. ${all ? 'You named every capital.' : 'Every capital correct.'}</li>`;
+      list.innerHTML = `<li class="perfect">No misses. ${all ? `You named every ${G.noun}.` : `Every ${G.noun} correct.`}</li>`;
     } else {
       for (const e of missed.sort((a, b) => a.c.localeCompare(b.c))) {
         const li = document.createElement('li');
         const later = game.status.get(e) === 'learned' ? ' <em class="later">got it later</em>' : '';
-        li.innerHTML = `<span>${escapeHtml(e.c)}${later}</span><span>${escapeHtml(e.display)}</span>`;
+        const [left, right] = G.row(e, game.mode);
+        li.innerHTML = `<span>${escapeHtml(left)}${later}</span><span>${escapeHtml(right)}</span>`;
         list.appendChild(li);
       }
     }
@@ -940,7 +1165,8 @@
     (missed.length ? retryBtn : $('againBtn')).focus();
   }
 
-  // ── Capital flash on the map after each answer ──
+  // ── Answer flash on the map after each answer (the capital, or the country's name) ──
+  el.capMarker.classList.toggle('label-only', G.labelOnly);
   function flashCapital(e, good, hold) {
     clearFlash();
     game.flash = e;
@@ -976,7 +1202,7 @@
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
-      const name = settings.showNames ? escapeHtml(e.c) : `Skipped country ${i + 1}`;
+      const name = namesShown() ? escapeHtml(e.c) : `Skipped ${G.item} ${i + 1}`;
       const meta = e === game.target ? 'current' : (game.mode && !game.mode.cont ? escapeHtml(e.cont) : '');
       b.innerHTML = `<span>${name}</span><span class="sp-meta">${meta}</span>`;
       if (e === game.target) b.classList.add('current');
@@ -1000,6 +1226,7 @@
   // Map hit-test for skipped countries.
   function skippedAt(px, py) {
     if (!playing() || game.copying || !game.skipped.length || flight) return null;
+    if (G.lines) return riverAt(game.skipped, px, py);
     applyProjection();
     for (const e of game.skipped) {
       const p = projection(e.ll);
@@ -1012,8 +1239,9 @@
     return null;
   }
 
-  // ── Results screen: hover (or tap) a country to see its name and capital ──
+  // ── Results screen: hover (or tap) a country to see its name and answer ──
   function countryAt(px, py) {
+    if (G.lines) return riverAt(game.pool, px, py);
     applyProjection();
     for (const e of game.pool) {
       const small = Math.sqrt(e.area) * view.k / Math.cos(e.ll[1] * RAD) < 12;
@@ -1049,8 +1277,9 @@
     const tip = el.hoverTip;
     if (e) {
       const st = game.status.get(e);
-      tip.querySelector('.ht-country').textContent = e.c;
-      tip.querySelector('.ht-cap').textContent = e.display;
+      const [small, big] = G.tip(e);
+      tip.querySelector('.ht-country').textContent = small;
+      tip.querySelector('.ht-cap').textContent = big;
       tip.dataset.status = st === 'correct' ? 'good' : st === 'learned' ? 'later' : st === 'missed' || st === 'again' ? 'bad' : '';
       tip.hidden = false;
     } else {
@@ -1098,6 +1327,7 @@
   el.guess.addEventListener('input', () => {
     if (el.guess.className === 'bad' || el.guess.className === 'good') el.guess.className = game.copying ? 'copy' : '';
     if (!playing()) return;
+    if (held && continueHeld()) return;
     if (game.type === 'all') autoAcceptAll(); else autoAcceptOne();
   });
   el.giveUpBtn.addEventListener('click', giveUp);
@@ -1129,13 +1359,13 @@
   let thumbs = [];
   function renderModeCards() {
     el.modes.innerHTML = '';
-    el.regions.innerHTML = '';
+    if (el.regions) el.regions.innerHTML = '';
     thumbs = [];
     for (const m of MODES) {
       const count = entriesFor(m).length;
       const all = settings.gameType === 'all';
       const best = bestFor(bestKey(m.key, !settings.showNames, settings.gameType));
-      const hiddenNote = !all && !settings.showNames;
+      const hiddenNote = !all && G.namesToggle && !settings.showNames;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mode-card' + (m.cont ? '' : ' featured') + (m.sub ? ' region' : '');
@@ -1143,9 +1373,9 @@
         ? `<div class="mc-best">Best <b>${best.correct}/${best.total}</b> · ${fmtTime(best.ms)}${hiddenNote ? ' · names hidden' : ''}</div>`
         : `<div class="mc-best">${hiddenNote ? 'Not played with names hidden' : 'Not played yet'}</div>`;
       if (m.cont) {
-        btn.innerHTML = `<canvas></canvas><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">${count} countries</span></div>${bestHtml}`;
+        btn.innerHTML = `<canvas></canvas><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">${count} ${G.items}</span></div>${bestHtml}`;
       } else {
-        btn.innerHTML = `<canvas></canvas><div class="mc-wrap"><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">All ${count} countries</span></div>${bestHtml}<span class="mc-go">Start →</span></div>`;
+        btn.innerHTML = `<canvas></canvas><div class="mc-wrap"><div class="mc-body"><span class="mc-name">${m.name}</span><span class="mc-count">All ${count} ${G.items}</span></div>${bestHtml}<span class="mc-go">Start →</span></div>`;
       }
       btn.addEventListener('click', () => startGame(m));
       (m.sub ? el.regions : el.modes).appendChild(btn);
@@ -1170,6 +1400,27 @@
       const pth = d3.geoPath(p, c);
       c.fillStyle = pal.ocean;
       c.fillRect(0, 0, w, h);
+      if (G.lines) {
+        // Rivers: the land plain (shaded outside the continent), the map's rivers in orange.
+        c.beginPath();
+        for (const s of shapes) if (landStyle(s, m) !== 'land') pth(s.lo);
+        c.fillStyle = pal.out;
+        c.fill();
+        c.beginPath();
+        for (const s of shapes) if (landStyle(s, m) === 'land') pth(s.lo);
+        c.fillStyle = pal.land;
+        c.fill();
+        c.lineWidth = 0.3;
+        c.strokeStyle = pal.border;
+        c.stroke();
+        c.beginPath();
+        for (const e of entries) if (inMode(m, e)) pth(e.feature);
+        c.lineWidth = m.cont ? 1.6 : 1.1;
+        c.lineJoin = 'round';
+        c.strokeStyle = pal.targetStroke;
+        c.stroke();
+        continue;
+      }
       const ins = (s) => s.e && inMode(m, s.e);
       c.beginPath();
       for (const s of shapes) if (!ins(s)) pth(s.lo);
@@ -1194,7 +1445,9 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(drawThumbs, 150);
   });
-  $('fineText').textContent = `${entries.length} countries, including Vatican City, Palestine, Kosovo and Taiwan. Drag to pan the map, scroll to zoom.`;
+  $('fineText').textContent = G.lines
+    ? `${entries.length} major rivers. River paths from Natural Earth. Drag to pan the map, scroll to zoom.`
+    : `${entries.length} countries, including Vatican City, Palestine, Kosovo and Taiwan. Drag to pan the map, scroll to zoom.`;
   el.lede.textContent = LEDE[settings.gameType];
   el.oneSettings.hidden = settings.gameType === 'all';
   layout();

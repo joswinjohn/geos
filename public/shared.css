@@ -43,6 +43,7 @@
   --map-missed: #eea39b;
   --map-dot: #8a7f70;
   --map-skipped: #cdc3ef;
+  --map-river: #5d93c4;
   --skip: #6f5bd3;
   --skip-soft: rgba(111, 91, 211, 0.12);
 }
@@ -79,6 +80,7 @@
   --map-missed: #9a3f38;
   --map-dot: #8395a8;
   --map-skipped: #4e4589;
+  --map-river: #5b8fc2;
   --skip: #a593ff;
   --skip-soft: rgba(165, 147, 255, 0.14);
 }
