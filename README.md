@@ -34,6 +34,15 @@ No build step and no network needed. Open `index.html` in a browser, or serve th
 python3 -m http.server 8000   # then visit http://localhost:8000
 ```
 
+## Deploy
+
+The site is a Cloudflare Worker named `geos`, served at geos.joswinjohn.com (set in `cloudflare.config.ts`). Deploy with the `cf` CLI:
+
+```sh
+npm install          # installs cf, which the config imports
+cf deploy public
+```
+
 ## Files
 
 | Path | What |
