@@ -139,7 +139,7 @@
     const f = { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: r.lines } };
     return { e: { c: r.name, ll: r.ll }, f, b: d3.geoBounds(f) };
   }).filter(({ b }) => b[0][0] <= b[1][0] && Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1]) > 8);
-  // Borders: a country with at least three neighbours, its neighbours filled in as if named.
+  // Borders: a country with at least three neighbours, on its own with two of them named.
   const geomsLo = topo.objects.countries.geometries;
   const neighboursLo = topojson.neighbors(geomsLo);
   const borderPick = (() => {
@@ -188,7 +188,8 @@
     const p = d3.geoMercator().precision(0).rotate([-cx, 0]);
     p.fitExtent([[0, 0], [w, h]], { type: 'MultiPoint', coordinates: [[cx - dx, cy - dy], [cx + dx, cy + dy], [cx - dx, cy + dy], [cx + dx, cy - dy]] });
     const pth = d3.geoPath(p, c);
-    drawBase(c, w, h, pth);
+    if (borders) { c.fillStyle = pal.ocean; c.fillRect(0, 0, w, h); } // the country floats in empty space
+    else drawBase(c, w, h, pth);
     if (river) {
       // The river as the game draws it: a wide orange glow under a darker line, and a "?".
       c.lineJoin = 'round'; c.lineCap = 'round';
@@ -200,8 +201,9 @@
       return;
     }
     if (borders) {
+      // Two neighbours, as if just named.
       c.beginPath();
-      for (const f of pick.neighbours) pth(f);
+      for (const f of pick.neighbours.slice(0, 2)) pth(f);
       c.fillStyle = pal.correct; c.fill();
       c.lineWidth = 0.6; c.strokeStyle = pal.border; c.stroke();
     }

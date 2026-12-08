@@ -119,9 +119,8 @@
     e.answers = [e.c, ...((window.COUNTRY_ALT || {})[e.c] || [])].map(normalize);
     for (const a of e.answers) if (!answerOwner.has(a)) answerOwner.set(a, e);
   }
-  const allAnswers = [...answerOwner.keys()];
 
-  // Shapes: each country's own outline plus the parts drawn with it; the label goes on the largest piece.
+  // Shapes: each country's own outline plus the parts drawn with it. The largest piece frames the map.
   const shapes = features.map((f, i) => ({ f, lo: featuresLo[i] || f, b: d3.geoBounds(f), e: ownerOf[i] }));
   function largestPolygon(f) {
     const g = f.geometry;
@@ -137,7 +136,6 @@
   for (const s of shapes) {
     if (!s.e || PART_OF[s.f.properties.name]) continue;
     s.e.main = largestPolygon(s.f);
-    s.e.labelLL = d3.geoCentroid(s.e.main);
   }
   const askable = entries.filter((e) => e.neighbours.size >= MIN_NEIGHBOURS && e.main);
 
@@ -148,7 +146,7 @@
     topbar: $('topbar'), hud: $('hud'), modeTag: $('modeTag'), menuBtn: $('menuBtn'), themeBtn: $('themeBtn'),
     panel: $('panel'), countryName: $('countryName'), promptLabel: $('promptLabel'), tally: $('roundTally'),
     form: $('guessForm'), guess: $('guess'), submitBtn: $('submitBtn'), giveUpBtn: $('giveUpBtn'), nextBtn: $('nextBtn'),
-    feedback: $('feedback'), menu: $('menu'), results: $('results'), mapControls: $('mapControls'),
+    feedback: $('feedback'), menu: $('menu'), hoverTip: $('hoverTip'), results: $('results'), mapControls: $('mapControls'),
     progNum: $('progNum'), progTotal: $('progTotal'), bar: $('bar'), hudScore: $('hudScore'), timer: $('timer'),
   };
 
@@ -229,18 +227,35 @@
     return clampView({ x: ((x0 + x1) / 2) * RAD, y: (merc(Math.min(y1, LAT_LIMIT)) + merc(Math.max(y0, -LAT_LIMIT))) / 2, k });
   }
   const WORLD = [[-170, -56], [190, 78]];
-  // The country asked, with room around it so its neighbours show.
-  function viewForCountry(e) {
-    let [[x0, y0], [x1, y1]] = d3.geoBounds(e.main);
+  // The country asked, with room around it; once neighbours show, the country and those neighbours.
+  function viewForCountry(e, shown = []) {
+    const geom = (m) => (m.type === 'Feature' ? m.geometry : m);
+    const b = shown.length
+      ? d3.geoBounds({ type: 'GeometryCollection', geometries: [e, ...shown].map((x) => geom(x.main)) })
+      : d3.geoBounds(e.main);
+    let [[x0, y0], [x1, y1]] = b;
     if (x1 < x0) x1 += 360;
-    const padX = Math.max((x1 - x0) * 0.9, 7), padY = Math.max((y1 - y0) * 0.9, 5);
+    const f = shown.length ? 0.15 : 0.9;
+    const padX = Math.max((x1 - x0) * f, shown.length ? 2 : 7), padY = Math.max((y1 - y0) * f, shown.length ? 1.5 : 5);
     return viewForBounds([[x0 - padX, Math.max(y0 - padY, -80)], [x1 + padX, Math.min(y1 + padY, 82)]], 1);
+  }
+  const shownNeighbours = (r) => [...r.named, ...r.revealed].filter((n) => n.main);
+  const viewForRound = (r) => viewForCountry(r.country, shownNeighbours(r));
+  // Zoom out to take in a neighbour that has just appeared, unless all of it is already on screen.
+  function keepInView(n) {
+    applyProjection();
+    let [[x0, y0], [x1, y1]] = d3.geoBounds(n.main);
+    if (x1 < x0) x1 += 360;
+    const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map((c) => projection(c));
+    const off = (p) => !p || p[0] < avail.x0 || p[0] > avail.x1 || p[1] < avail.y0 || p[1] > avail.y1;
+    if (corners.some(off)) flyTo(viewForRound(game.round));
   }
 
   let flight = 0;
   function cancelFlight() { if (flight) cancelAnimationFrame(flight); flight = 0; }
   function flyTo(target) {
     cancelFlight();
+    setHover(null);
     const s = view;
     let tx = target.x;
     while (tx - s.x > Math.PI) tx -= TAU;
@@ -292,11 +307,15 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = pal.ocean;
     ctx.fillRect(0, 0, W, H);
-    ctx.beginPath();
-    path(graticule);
-    ctx.strokeStyle = pal.grat;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // During a round the country floats in empty space: no grid, no other land.
+    const r = game.round;
+    if (!r) {
+      ctx.beginPath();
+      path(graticule);
+      ctx.strokeStyle = pal.grat;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
     const lonL = (x - anchor.x / k) * DEG, lonR = (x + (W - anchor.x) / k) * DEG;
     const latT = invMerc(y + anchor.y / k), latB = invMerc(y - (H - anchor.y) / k);
@@ -305,7 +324,9 @@
     for (const s of shapes) {
       if (s.b[1][1] < latB || s.b[0][1] > latT) continue;
       if (!wrapAll && !overlaps(s.b, lonL, lonR)) continue;
-      groups[styleOf(s.e)].push(s);
+      const st = styleOf(s.e);
+      if (r && (st === 'land' || st === 'other')) continue;
+      groups[st].push(s);
     }
     const zoomRatio = k / kMin();
     const geo = zoomRatio < LO_DETAIL_BELOW ? 'lo' : 'f';
@@ -323,37 +344,59 @@
       ctx.lineWidth = key === 'target' ? lw + 0.9 : lw;
       ctx.stroke();
     }
-    // Wrong guesses: a red outline, so you can see where that country is.
-    const r = game.round;
-    if (r && r.wrong.size) {
+    // The country under the pointer: outlined, with its name in the card beside the pointer.
+    if (hover) {
       ctx.beginPath();
-      for (const s of shapes) if (s.e && r.wrong.has(s.e)) path(s[geo]);
-      ctx.strokeStyle = pal.bad;
+      for (const s of groupsOf(hover)) path(s[geo]);
+      ctx.strokeStyle = pal.text;
       ctx.lineWidth = lw + 1.2;
       ctx.stroke();
     }
-    if (r) drawLabels(r);
   }
-  // Names on the map: the neighbours you've named or missed, and your wrong guesses.
-  function drawLabels(r) {
-    const items = [
-      ...[...r.named].map((e) => [e, pal.good]),
-      ...[...r.revealed].map((e) => [e, pal.bad]),
-      ...[...r.wrong].map((e) => [e, pal.bad]),
-    ];
-    ctx.font = `600 13px ${pal.display}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const [e, color] of items) {
-      const p = projection(e.labelLL || e.ll);
-      if (!p || p[0] < -50 || p[0] > W + 50 || p[1] < -20 || p[1] > H + 20) continue;
-      const text = r.wrong.has(e) ? `✗ ${e.c}` : e.c;
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = pal.surface;
-      ctx.strokeText(text, p[0], p[1]);
-      ctx.fillStyle = color;
-      ctx.fillText(text, p[0], p[1]);
+  // ── Hover card: the name of a country on the map (the country asked, or a neighbour shown) ──
+  let hover = null;
+  const groupsOf = (e) => shapes.filter((s) => s.e === e);
+  function countryAt(px, py) {
+    const r = game.round;
+    if (!r) return null;
+    applyProjection();
+    const ll = projection.invert([px, py]);
+    if (!ll) return null;
+    for (const s of shapes) {
+      if (!s.e) continue;
+      const st = styleOf(s.e);
+      if (st === 'land' || st === 'other') continue;
+      if (ll[1] < s.b[0][1] || ll[1] > s.b[1][1] || !overlaps(s.b, ll[0], ll[0])) continue;
+      if (d3.geoContains(s.f, ll)) return s.e;
     }
+    return null;
+  }
+  function setHover(e) {
+    if (e === hover) return;
+    hover = e;
+    const tip = el.hoverTip;
+    if (e) {
+      const st = styleOf(e);
+      tip.querySelector('.ht-country').textContent = e.cont;
+      tip.querySelector('.ht-cap').textContent = e.c;
+      tip.dataset.status = st === 'correct' ? 'good' : st === 'missed' ? 'bad' : 'later';
+      tip.hidden = false;
+    } else {
+      tip.hidden = true;
+    }
+    requestRender();
+  }
+  function updateHover(px, py) {
+    if (pointers.size || flight) { setHover(null); return; }
+    const e = countryAt(px, py);
+    setHover(e);
+    if (!e) return;
+    const tip = el.hoverTip;
+    const gap = 14;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = px + gap + w > W - 8 ? px - gap - w : px + gap;
+    const y = clamp(py + gap + h > H - 8 ? py - gap - h : py + gap, 8, H - h - 8);
+    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   // ── Pan / zoom ──
@@ -374,16 +417,23 @@
     const [a, b] = [...pointers.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
+  let press = null; // a press that hasn't moved: a tap shows the hover card on touch screens
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
+    setHover(null);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    press = pointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     cancelFlight();
     canvas.classList.add('dragging');
     if (pointers.size === 2) lastPinch = pinchInfo();
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
-    if (!p) return;
+    if (!p) {
+      if (e.pointerType === 'mouse') updateHover(e.clientX, e.clientY);
+      return;
+    }
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press = null;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     if (pointers.size === 1) panBy(dx, dy);
@@ -395,28 +445,32 @@
     }
   });
   const endPointer = (e) => {
+    const tap = e.type === 'pointerup' && press && press.id === e.pointerId;
+    press = null;
     pointers.delete(e.pointerId);
+    if (tap) updateHover(e.clientX, e.clientY);
     if (pointers.size < 2) lastPinch = null;
     if (!pointers.size) canvas.classList.remove('dragging');
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') setHover(null); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     cancelFlight();
     const unit = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 1 : 0.0018;
     zoomAround(e.clientX, e.clientY, Math.exp(-e.deltaY * unit));
+    updateHover(e.clientX, e.clientY);
   }, { passive: false });
   canvas.addEventListener('dblclick', (e) => { cancelFlight(); zoomAround(e.clientX, e.clientY, 2); });
   $('zoomIn').addEventListener('click', () => { cancelFlight(); zoomAround(anchor.x, anchor.y, 1.6); });
   $('zoomOut').addEventListener('click', () => { cancelFlight(); zoomAround(anchor.x, anchor.y, 1 / 1.6); });
-  $('recenter').addEventListener('click', () => flyTo(game.round ? viewForCountry(game.round.country) : viewForBounds(WORLD, 1)));
+  $('recenter').addEventListener('click', () => flyTo(game.round ? viewForRound(game.round) : viewForBounds(WORLD, 1)));
 
   // ───────────────────────── Game ─────────────────────────
   // round: { country, named: Set, revealed: Set (given up), wrong: Set, right: n, guesses: n, done: bool }
   const game = { phase: 'menu', countries: [], index: 0, rounds: [], round: null, t0: 0, elapsed: 0 };
   let clock = 0;
-  let held = null; // a right answer that is the start of a longer name ("niger" → "nigeria"): { norm, entry }
 
   const points = (r) => (r.guesses ? Math.round((100 * r.right) / r.guesses) : 0);
   const total = () => game.rounds.reduce((n, r) => n + (r.done ? points(r) : 0), 0);
@@ -443,7 +497,6 @@
     const country = game.countries[game.index];
     game.round = { country, named: new Set(), revealed: new Set(), wrong: new Set(), right: 0, guesses: 0, done: false };
     game.rounds.push(game.round);
-    held = null;
     el.countryName.textContent = country.c;
     el.countryName.classList.remove('swap');
     void el.countryName.offsetWidth;
@@ -480,60 +533,24 @@
   }
 
   // ── Guessing ──
-  // A right answer is accepted as soon as it's typed. Anything else counts only when Enter is pressed,
-  // so a name typed on the way to a longer one ("niger", "guinea") is never a wrong guess.
-  const longerExists = (norm) => allAnswers.some((a) => a.length > norm.length && a.startsWith(norm));
+  // Every guess, right or wrong, is judged when Enter is pressed: nothing is accepted while typing.
   const openNeighbour = (r, norm) => [...r.country.neighbours].find((n) => !r.named.has(n) && !r.revealed.has(n) && n.answers.includes(norm));
 
   // typo: what was typed, when it was a typo of the name (shown as "Germany (you put Germny)").
-  function accept(n, norm, typo) {
+  function accept(n, typo) {
     const r = game.round;
     r.named.add(n);
     r.right++;
     r.guesses++;
     el.guess.value = '';
-    // Keep listening if this could be the start of a longer name, which then replaces it.
-    held = !typo && longerExists(norm) ? { norm, entry: n } : null;
     const left = r.country.neighbours.size - r.named.size;
     r.lastTypo = typo ? `${n.c} (you put ${typo})` : null;
     const youPut = typo ? ` <span class="you-put">(you put ${escapeHtml(typo)})</span>` : '';
     setFeedback(`<strong>✓ ${escapeHtml(n.c)}</strong>${youPut}${left ? ` ${left} to go.` : ''}`, 'good');
     if (!left) finishRound(false);
-    else { updateHud(); requestRender(); }
+    else { updateHud(); requestRender(); keepInView(n); }
   }
-  // Undo a right answer that turned out to be the start of a longer name.
-  function unaccept(n) {
-    const r = game.round;
-    r.named.delete(n);
-    r.right--;
-    r.guesses--;
-  }
-
-  el.guess.addEventListener('input', () => {
-    const r = game.round;
-    if (game.phase !== 'playing' || !r || r.done) return;
-    el.guess.classList.remove('shake');
-    const typed = normalize(el.guess.value);
-    if (!typed) return;
-    if (held) {
-      const both = held.norm + typed;
-      // A longer name for the same country ("lao" → "laos"): take it in quietly.
-      if (held.entry.answers.includes(both)) {
-        el.guess.value = '';
-        held = longerExists(both) ? { norm: both, entry: held.entry } : null;
-        return;
-      }
-      if (longerExists(both) || answerOwner.has(both)) {
-        const n = openNeighbour(r, both);
-        if (n) { const h = held.entry; unaccept(h); held = null; accept(n, both); return; }
-        // Still typing the longer name: wait (Enter decides).
-        return;
-      }
-      held = null;
-    }
-    const n = openNeighbour(r, typed);
-    if (n) accept(n, typed);
-  });
+  el.guess.addEventListener('input', () => el.guess.classList.remove('shake'));
 
   // Once a country is done, Enter moves on.
   el.guess.addEventListener('keydown', (ev) => {
@@ -544,14 +561,8 @@
     const r = game.round;
     if (game.phase !== 'playing' || !r) return;
     if (r.done) { next(); return; }
-    let typed = normalize(el.guess.value);
+    const typed = normalize(el.guess.value);
     if (!typed) return;
-    // Finishing a longer name after a right answer: judge the whole name instead.
-    if (held) {
-      const both = held.norm + typed;
-      if (answerOwner.has(both) && answerOwner.get(both) !== held.entry) { unaccept(held.entry); typed = both; }
-      held = null;
-    }
     judge(typed);
   });
 
@@ -572,7 +583,7 @@
     }
     if (n) {
       const raw = el.guess.value.trim();
-      accept(n, typed, exact ? null : raw.charAt(0).toUpperCase() + raw.slice(1));
+      accept(n, exact ? null : raw.charAt(0).toUpperCase() + raw.slice(1));
       return;
     }
     // 2. Not a country Geos knows: doesn't count.
@@ -613,7 +624,6 @@
   function finishRound(gaveUp) {
     const r = game.round;
     r.done = true;
-    held = null;
     if (gaveUp) {
       // Each neighbour you didn't name counts as a wrong guess.
       for (const n of r.country.neighbours) if (!r.named.has(n)) { r.revealed.add(n); r.guesses++; }
@@ -634,6 +644,7 @@
     el.guess.value = '';
     updateHud();
     requestRender();
+    flyTo(viewForRound(r));
     el.guess.focus({ preventScroll: true });
   }
   function next() {

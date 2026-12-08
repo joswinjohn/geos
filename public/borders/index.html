@@ -18,6 +18,10 @@
 <body data-game="borders">
   <canvas id="map" role="img" aria-label="Map with country borders"></canvas>
 
+  <div id="markers" aria-hidden="true">
+    <div id="hoverTip" class="hover-tip" hidden><span class="ht-country"></span><span class="ht-cap"></span></div>
+  </div>
+
   <header class="topbar" id="topbar">
     <a class="brand" id="homeLink" href="../index.html" title="All Geos games">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -80,10 +84,10 @@
     <div class="sheet menu-sheet">
       <a class="eyebrow back-link" href="../index.html"><span aria-hidden="true">←</span> All games</a>
       <h1>Name the neighbours.</h1>
-      <p class="lede">You're given a country: name every country it shares a land border with. There are five countries a game, each worth 100 points.</p>
+      <p class="lede">You're given a country, floating on its own: name every country it shares a land border with. Each neighbour appears on the map as you name it. There are five countries a game, each worth 100 points.</p>
       <ul class="rules">
         <li>Each country scores the right guesses out of all your guesses: name 5 neighbours in 6 guesses and you score 5/6, which is 83 points.</li>
-        <li>A right answer is accepted as soon as you've typed it. A wrong one counts when you press Enter, so a half-typed name never costs you. Typos, and names that aren't countries, don't count.</li>
+        <li>Press Enter to guess. Small typos are accepted, repeats don't count twice, and names that aren't countries don't count.</li>
         <li>Giving up shows the neighbours you missed, and each one counts as a wrong guess.</li>
       </ul>
       <div class="start-row">
